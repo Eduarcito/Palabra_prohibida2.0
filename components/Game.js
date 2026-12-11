@@ -47,7 +47,10 @@ export default function Game() {
     return () => { clearInterval(timer); window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
   }, [game?.id, acceptGame]);
 
-  useEffect(() => { historyEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [game?.attempts, busy]);
+  useEffect(() => {
+    const history = historyEnd.current;
+    if (history) history.scrollTop = history.scrollHeight;
+  }, [game?.attempts, busy]);
 
   async function send(event) {
     event.preventDefault();
@@ -95,11 +98,10 @@ export default function Game() {
         <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div></aside>
         <section className="conversation" aria-label="Conversación con la IA">
           <div className="conversation-header"><h2><span aria-hidden="true">✳</span> Adiviná, IA</h2><span>{finished ? 'Ronda terminada' : `Te quedan ${game.remaining} ${game.remaining === 1 ? 'pista' : 'pistas'}`}</span></div>
-          <div className="chat-history" role="log" aria-label="Historial de pistas y respuestas" aria-live="polite">
+          <div ref={historyEnd} className="chat-history" role="log" aria-label="Historial de pistas y respuestas" aria-live="polite">
             {!game.turns.length && <div className="empty-chat"><span className="ai-orb" aria-hidden="true">✳</span><h3>Una buena pista lo cambia todo.</h3><p>Buscá una conexión inesperada. Yo intento adivinar la palabra; vos ponés el ingenio.</p></div>}
             {game.turns.map(turn => <div className="turn" key={turn.requestId}><div className="clue-bubble"><span>VOS · PISTA {turn.number}</span><p>{turn.clue}</p></div><div className="guess-bubble"><span className="guess-symbol" aria-hidden="true">✳</span><div><span>LA IA PIENSA EN…</span><p>{turn.guess}<span aria-hidden="true">{game.state === 'won' && turn.number === game.attempts ? ' ✓' : '?'}</span></p></div></div></div>)}
             {busy && <p className="thinking" role="status">✳ La IA está conectando tus ideas…</p>}
-            <div ref={historyEnd} />
           </div>
           {finished ? <div className={`result ${game.state}`} role="status"><span className="eyebrow">{game.state === 'won' ? '¡LO CONSEGUISTE!' : 'SE TERMINARON LAS PISTAS'}</span><h2>{game.state === 'won' ? 'Tu ingenio ganó esta ronda.' : 'Esta vez no conectamos.'}</h2><p>{game.state === 'won' ? `La IA adivinó «${game.card.word}» en ${game.attempts} ${game.attempts === 1 ? 'pista' : 'pistas'}.` : `La palabra era «${game.card.word}». Otra tarjeta, otra oportunidad.`}</p><button className="button primary" onClick={restart} disabled={busy}>Volvé a jugar <span aria-hidden="true">↗</span></button></div> : <form className="clue-form" onSubmit={send}><label htmlFor="clue">Escribí tu pista</label><textarea ref={input} id="clue" value={clue} maxLength={160} rows={2} disabled={busy} aria-describedby={error ? 'clue-help clue-error' : 'clue-help'} placeholder="Pensá en algo que solo vos conectarías…" onChange={event => { setClue(event.target.value); pending.current = null; saveDraft(game.id, event.target.value, null); }} /><div className="form-actions"><span id="clue-help">{[...clue].length}/160 · Sin las palabras prohibidas</span><button className="button primary" type="submit" disabled={busy || !clue.trim()}>{busy ? 'Pensando…' : 'Enviar pista'} <span aria-hidden="true">↗</span></button></div></form>}
           {error && <p id="clue-error" className="game-error" role="alert">{error}</p>}

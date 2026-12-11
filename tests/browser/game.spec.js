@@ -1,0 +1,119 @@
+import { test, expect } from '@playwright/test';
+import { CARDS } from '../../lib/cards.js';
+import { validateClue } from '../../lib/rules.js';
+
+async function simulatedServices(page, { win = true } = {}) {
+  let game = { id: '11111111-1111-4111-8111-111111111111', roundNumber: 1, card: CARDS[0], state: 'active', attempts: 0, remaining: 5, turns: [] };
+  const requests = [];
+  let signIns = 0;
+  let failNext = false;
+  let loseResponse = false;
+  const user = { id: '22222222-2222-4222-8222-222222222222', aud: 'authenticated', role: 'authenticated', is_anonymous: true, created_at: new Date().toISOString() };
+  const token = `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.test`;
+  await page.route('https://demo.supabase.co/auth/v1/**', route => {
+    signIns++;
+    return route.fulfill({ json: { access_token: token, refresh_token: 'test-refresh', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user } });
+  });
+  await page.route('**/api/game', async route => {
+    const body = route.request().postDataJSON();
+    if (body?.restart && game.state !== 'active') game = { ...game, id: crypto.randomUUID(), roundNumber: game.roundNumber + 1, card: CARDS[1], state: 'active', attempts: 0, remaining: 5, turns: [] };
+    await route.fulfill({ json: { game } });
+  });
+  await page.route('**/api/clue', async route => {
+    const body = route.request().postDataJSON(); requests.push(body);
+    const validation = validateClue(body.clue, game.card);
+    if (validation.error) return route.fulfill({ status: 400, json: { error: validation.error, code: 'invalid_clue' } });
+    if (failNext) { failNext = false; return route.fulfill({ status: 502, json: { error: 'La IA no pudo responder. No perdiste ninguna pista.', code: 'ai_failed' } }); }
+    if (!game.turns.some(t => t.requestId === body.requestId)) {
+      game.attempts++;
+      game.remaining--;
+      game.turns.push({ requestId: body.requestId, number: game.attempts, clue: body.clue, guess: win && game.attempts === 5 ? 'volcán' : 'faro' });
+      if (game.attempts === 5) game.state = win ? 'won' : 'lost';
+    }
+    if (loseResponse) { loseResponse = false; return route.abort(); }
+    return route.fulfill({ json: { game } });
+  });
+  return { requests, get signIns() { return signIns; }, fail: () => { failNext = true; }, lose: () => { loseResponse = true; } };
+}
+
+test('portada: metadatos, frase exacta y diseño sin desbordamiento', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('La palabra prohibida');
+  await expect(page.getByText('Conseguí que la IA adivine tu palabra en cinco pistas, sin usar las tres palabras prohibidas', { exact: true })).toBeVisible();
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Conseguí que la IA/);
+  await expect(page.getByRole('link', { name: 'Jugá como invitado' })).toHaveAttribute('href', '/jugar');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('portada.png'), fullPage: true });
+});
+
+test('invitado, pista rechazada, recarga, quinta pista ganadora y volver a jugar', async ({ page }, testInfo) => {
+  const services = await simulatedServices(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Jugá como invitado' }).click();
+  await expect(page.getByRole('heading', { name: 'volcán', exact: true })).toBeVisible();
+  const field = page.getByLabel('Escribí tu pista');
+  await field.fill('VOLCAN');
+  await page.getByRole('button', { name: 'Enviar pista' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('No podés usar');
+  await expect(page.getByText('0 de 5 pistas usadas', { exact: true })).toBeVisible();
+  await expect(field).toHaveValue('VOLCAN');
+  await page.reload();
+  await expect(field).toHaveValue('VOLCAN');
+  for (let i = 1; i <= 5; i++) {
+    await field.fill(i === 1 ? 'El de Izalco fue conocido como el Faro del Pacífico' : `Una pista creativa número ${i}`);
+    await page.getByRole('button', { name: 'Enviar pista' }).click();
+    await expect(page.getByText(`${i} de 5 pistas usadas`, { exact: true })).toBeVisible();
+    if (i === 1) {
+      await page.reload();
+      await expect(page.getByText('1 de 5 pistas usadas', { exact: true })).toBeVisible();
+      await expect(page.getByText('El de Izalco fue conocido como el Faro del Pacífico', { exact: true })).toBeVisible();
+    }
+  }
+  await expect(page.getByText('¡LO CONSEGUISTE!', { exact: true })).toBeVisible();
+  await expect(field).toHaveCount(0);
+  expect(services.signIns).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('victoria.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Volvé a jugar' }).click();
+  await expect(page.getByRole('heading', { name: 'pupusa', exact: true })).toBeVisible();
+  await expect(page.getByText('0 de 5 pistas usadas', { exact: true })).toBeVisible();
+});
+
+test('fallo de IA conserva pista e identificador al recargar; respuesta perdida se reconcilia', async ({ page }, testInfo) => {
+  const services = await simulatedServices(page);
+  await page.goto('/jugar');
+  const field = page.getByLabel('Escribí tu pista');
+  await field.fill('Una pista que quiero conservar');
+  services.fail();
+  await page.getByRole('button', { name: 'Enviar pista' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('No perdiste ninguna pista');
+  await expect(field).toHaveValue('Una pista que quiero conservar');
+  await page.reload();
+  await expect(field).toHaveValue('Una pista que quiero conservar');
+  await page.getByRole('button', { name: 'Enviar pista' }).click();
+  await expect(page.getByText('1 de 5 pistas usadas', { exact: true })).toBeVisible();
+  expect(services.requests[0].requestId).toBe(services.requests[1].requestId);
+  await field.fill('Una segunda conexión inesperada');
+  services.lose();
+  await page.getByRole('button', { name: 'Enviar pista' }).click();
+  await expect(page.getByText('2 de 5 pistas usadas', { exact: true })).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  const chatBounds = await page.getByRole('log').boundingBox();
+  const formBounds = await page.locator('.clue-form').boundingBox();
+  expect(formBounds.y).toBeGreaterThanOrEqual(chatBounds.y + chatBounds.height - 1);
+  await page.screenshot({ path: testInfo.outputPath('conversacion.png'), fullPage: true });
+});
+
+test('cinco errores de conjetura terminan la ronda con opción de repetir', async ({ page }) => {
+  await simulatedServices(page, { win: false });
+  await page.goto('/jugar');
+  for (let i = 1; i <= 5; i++) {
+    await page.getByLabel('Escribí tu pista').fill(`Una pista número ${i}`);
+    await page.getByRole('button', { name: 'Enviar pista' }).click();
+    await expect(page.getByText(`${i} de 5 pistas usadas`, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText('SE TERMINARON LAS PISTAS', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Volvé a jugar' })).toBeVisible();
+  await expect(page.getByLabel('Escribí tu pista')).toHaveCount(0);
+});
