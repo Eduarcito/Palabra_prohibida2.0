@@ -15,7 +15,7 @@ Next.js (App Router), JavaScript, CSS, Supabase Auth + PostgreSQL y OpenAI Respo
 | Variable | Uso |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública `anon` o publishable del mismo proyecto |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave pública publishable del mismo proyecto; también se acepta `NEXT_PUBLIC_SUPABASE_ANON_KEY` para la clave `anon` tradicional |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave de servidor `service_role` o secret del mismo proyecto; nunca pública |
 | `OPENAI_API_KEY` | Clave de un proyecto OpenAI con acceso y crédito disponibles |
 | `OPENAI_MODEL` | Modelo de Responses API, por ejemplo `gpt-4.1-mini` |
@@ -37,11 +37,15 @@ npm start
 
 ## Despliegue en Vercel
 
-1. Conectá `Eduarcito/Palabra_prohibida`, rama `main`, con preset **Next.js** y raíz del repositorio.
+1. Conectá `Eduarcito/Palabra_prohibida2.0`, rama `main`, con preset **Next.js** y raíz del repositorio.
 2. Cargá las cinco variables de `.env.example` en Project Settings → Environment Variables → Production. Las dos `NEXT_PUBLIC_*` se incorporan durante el build; redeployá si cambian.
 3. Desplegá desde Git o con `vercel --prod` después de `vercel login`. La migración y Anonymous Sign-Ins deben estar listos en el mismo proyecto Supabase.
 4. Antes del submit, abrí la URL pública desde una sesión sin acceso al hosting. Probá: portada → invitado → `VOLCAN` rechazado sin consumir → una pista válida y respuesta real → recarga con el mismo historial → terminar → Volvé a jugar.
 5. Verificá el commit del despliegue. Los tests simulados y el build local no acreditan esta prueba pública. El submit del evento es manual y lo hace el propietario.
+
+`/api/version` expone el SHA del build. Para un despliegue por CLI sin metadatos Git, pasá `--build-env BUILD_SHA=<SHA completo>` a `vercel --prod`.
+
+Con el servidor local o público disponible, `node scripts/smoke-live.mjs https://TU-URL SHA_COMPLETO` verifica Auth, RLS, duplicados, persistencia y una ronda con **IA real**. Crea dos identidades anónimas de prueba y consume hasta cinco solicitudes de OpenAI; no usa la clave de servicio ni imprime credenciales. Esta prueba de API se complementa con abrir la URL pública y recargar en el navegador.
 
 ## Garantías del servidor
 

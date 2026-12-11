@@ -14,7 +14,7 @@ export default defineConfig({
     command: 'npm run dev -- --port 3101',
     url: 'http://localhost:3101',
     reuseExistingServer: false,
-    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'browser-test-public-key' },
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'browser-test-public-key', NEXT_PUBLIC_SUPABASE_ANON_KEY: '' },
     timeout: 60000,
   },
 });
