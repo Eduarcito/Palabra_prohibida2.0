@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
+import { submitClue } from '../lib/turns.js';
+import { GameError } from '../lib/errors.js';
 
 let db;
 const alice = randomUUID(), bob = randomUUID();
@@ -100,4 +102,49 @@ test('victoria en quinta pista, derrota en quinta y rotación de tarjetas', asyn
     assert.equal(next.card_id, 1);
     assert.equal(next.attempts, 0);
   }
+});
+
+test('recorrido del servidor: invalidez, fallo de IA, simultaneidad, reintento y recuperación', async () => {
+  const owner = randomUUID();
+  await db.query('insert into auth.users values ($1)', [owner]);
+  const g = await rpc('start_game', [owner, false]);
+  const repository = {
+    get: async (owner, id) => (await db.query('select * from public.games where id = $1 and owner_id = $2', [id, owner])).rows[0],
+    claim: (...args) => rpc('claim_turn', args),
+    finish: (...args) => rpc('finish_turn', args),
+    release: (...args) => rpc('release_turn', args),
+  };
+  const payload = { gameId: g.id, requestId: randomUUID(), expectedAttempts: 0, clue: 'VOLCAN' };
+  let calls = 0;
+  const guess = async () => { calls++; return 'faro'; };
+  await assert.rejects(submitClue(owner, payload, repository, guess), e => e.code === 'invalid_clue');
+  assert.equal(calls, 0);
+  assert.equal((await repository.get(owner, g.id)).attempts, 0);
+  payload.clue = 'El de Izalco fue conocido como el Faro del Pacífico';
+  await assert.rejects(submitClue(owner, payload, repository, async () => { throw new GameError('IA caída', 502, 'ai_failed'); }), e => e.code === 'ai_failed');
+  assert.equal((await repository.get(owner, g.id)).attempts, 0);
+  let unblock, started;
+  const began = new Promise(resolve => { started = resolve; });
+  const first = submitClue(owner, payload, repository, async (history, clue) => {
+    calls++; assert.deepEqual(history, []); assert.equal(clue, payload.clue);
+    started(); return new Promise(resolve => { unblock = resolve; });
+  });
+  await began;
+  await assert.rejects(submitClue(owner, payload, repository, guess), e => e.code === 'busy');
+  await assert.rejects(submitClue(owner, { ...payload, requestId: randomUUID() }, repository, guess), e => e.code === 'busy');
+  unblock('faro');
+  const saved = await first;
+  assert.equal(saved.attempts, 1);
+  const replay = await submitClue(owner, payload, repository, guess);
+  assert.equal(replay.attempts, 1);
+  assert.equal(calls, 1);
+  assert.deepEqual((await rpc('start_game', [owner, false])).turns, saved.turns);
+  await assert.rejects(submitClue(bob, payload, repository, guess), e => e.status === 404);
+  await assert.rejects(submitClue(owner, { ...payload, requestId: randomUUID() }, repository, guess), e => e.code === 'stale');
+  await db.exec('set role service_role');
+  try {
+    const won = await submitClue(owner, { ...payload, requestId: randomUUID(), expectedAttempts: 1, clue: 'Tiene un cráter y hace erupción' }, repository, async () => 'VOLCAN');
+    assert.equal(won.state, 'won');
+    assert.equal(won.attempts, 2);
+  } finally { await db.exec('reset role'); }
 });

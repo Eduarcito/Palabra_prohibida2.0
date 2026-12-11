@@ -1,23 +1,111 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ensureGuest } from '../lib/browser';
+import { clearDraft, readDraft, saveDraft } from '../lib/draft';
 import SecretCard from './SecretCard';
 
 export default function Game() {
   const [game, setGame] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const [clue, setClue] = useState('');
+  const sending = useRef(false);
+  const pending = useRef(null);
+  const input = useRef(null);
+  const historyEnd = useRef(null);
+
+  const acceptGame = useCallback((next, restore = false) => {
+    setGame(next);
+    const draft = restore ? readDraft(next.id) : { pending: pending.current };
+    if (restore) pending.current = draft.pending || null;
+    const saved = pending.current && next.turns.some(turn => turn.requestId === pending.current.requestId);
+    if (saved || next.state !== 'active') {
+      pending.current = null; setClue(''); clearDraft(next.id);
+    } else if (restore) setClue(draft.text || '');
+  }, []);
+
   const load = useCallback(async () => {
     setBusy(true); setError('');
     try {
       await ensureGuest();
       const data = await api('/api/game', { method: 'POST', body: JSON.stringify({ restart: false }) });
-      setGame(data.game);
+      acceptGame(data.game, true);
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
-  }, []);
+  }, [acceptGame]);
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    if (!game) return;
+    const sync = async () => {
+      if (document.visibilityState !== 'visible' || sending.current) return;
+      try { const data = await api('/api/game'); if (data.game) acceptGame(data.game); } catch { /* Submission shows actionable errors. */ }
+    };
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    const timer = setInterval(sync, 6000);
+    return () => { clearInterval(timer); window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
+  }, [game?.id, acceptGame]);
+
+  useEffect(() => { historyEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [game?.attempts, busy]);
+
+  async function send(event) {
+    event.preventDefault();
+    if (sending.current || !game || game.state !== 'active' || !clue.trim()) return;
+    sending.current = true; setBusy(true); setError('');
+    const payload = pending.current?.clue === clue && pending.current?.gameId === game.id
+      ? pending.current : { gameId: game.id, requestId: crypto.randomUUID(), expectedAttempts: game.attempts, clue };
+    pending.current = payload;
+    saveDraft(game.id, clue, payload);
+    try {
+      const data = await api('/api/clue', { method: 'POST', body: JSON.stringify(payload) });
+      acceptGame(data.game);
+    } catch (error) {
+      setError(error.message);
+      if (['invalid', 'invalid_clue', 'stale', 'finished'].includes(error.code)) {
+        pending.current = null; saveDraft(game.id, clue, null);
+      }
+      // The database can commit even if its HTTP response is lost.
+      try {
+        const data = await api('/api/game');
+        if (data.game) {
+          if (data.game.turns.some(turn => turn.requestId === payload.requestId)) setError('');
+          acceptGame(data.game);
+        }
+      } catch { /* The draft and idempotency key remain available. */ }
+    } finally { sending.current = false; setBusy(false); input.current?.focus({ preventScroll: true }); }
+  }
+
+  async function restart() {
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setError('');
+    try {
+      const data = await api('/api/game', { method: 'POST', body: JSON.stringify({ restart: true }) });
+      clearDraft(game.id); pending.current = null; setClue(''); acceptGame(data.game, true);
+    } catch (error) { setError(error.message); }
+    finally { sending.current = false; setBusy(false); }
+  }
+
   if (!game) return <main className="loading-panel"><p className="eyebrow">TU PRÓXIMO RETO TE ESPERA</p><h1>{busy ? 'Preparando tu palabra…' : 'Ya casi estamos.'}</h1>{error && <p role="alert">{error}</p>}<button className="button primary" disabled={busy} onClick={load}>{busy ? 'Conectando…' : 'Volver a intentar'}</button></main>;
-  return <main className="game-page"><div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber).padStart(2, '0')} · MODO INDIVIDUAL</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><span className="session-badge">● Sesión de invitado</span></div><div className="game-grid"><aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p></aside><section className="conversation" aria-label="Conversación con la IA"><div className="conversation-header"><h2><span aria-hidden="true">✳</span> Adiviná, IA</h2><span>{game.remaining} pistas disponibles</span></div><div className="empty-chat"><span className="ai-orb" aria-hidden="true">✳</span><h3>Una buena pista lo cambia todo.</h3><p>Tu palabra ya está guardada. Pensá cómo describirla sin decir lo obvio.</p></div></section></div></main>;
+  const finished = game.state !== 'active';
+  return (
+    <main className="game-page">
+      <div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber).padStart(2, '0')} · MODO INDIVIDUAL</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><span className="session-badge">● Sesión de invitado</span></div>
+      <div className="game-grid">
+        <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div></aside>
+        <section className="conversation" aria-label="Conversación con la IA">
+          <div className="conversation-header"><h2><span aria-hidden="true">✳</span> Adiviná, IA</h2><span>{finished ? 'Ronda terminada' : `Te quedan ${game.remaining} ${game.remaining === 1 ? 'pista' : 'pistas'}`}</span></div>
+          <div className="chat-history" role="log" aria-label="Historial de pistas y respuestas" aria-live="polite">
+            {!game.turns.length && <div className="empty-chat"><span className="ai-orb" aria-hidden="true">✳</span><h3>Una buena pista lo cambia todo.</h3><p>Buscá una conexión inesperada. Yo intento adivinar la palabra; vos ponés el ingenio.</p></div>}
+            {game.turns.map(turn => <div className="turn" key={turn.requestId}><div className="clue-bubble"><span>VOS · PISTA {turn.number}</span><p>{turn.clue}</p></div><div className="guess-bubble"><span className="guess-symbol" aria-hidden="true">✳</span><div><span>LA IA PIENSA EN…</span><p>{turn.guess}<span aria-hidden="true">{game.state === 'won' && turn.number === game.attempts ? ' ✓' : '?'}</span></p></div></div></div>)}
+            {busy && <p className="thinking" role="status">✳ La IA está conectando tus ideas…</p>}
+            <div ref={historyEnd} />
+          </div>
+          {finished ? <div className={`result ${game.state}`} role="status"><span className="eyebrow">{game.state === 'won' ? '¡LO CONSEGUISTE!' : 'SE TERMINARON LAS PISTAS'}</span><h2>{game.state === 'won' ? 'Tu ingenio ganó esta ronda.' : 'Esta vez no conectamos.'}</h2><p>{game.state === 'won' ? `La IA adivinó «${game.card.word}» en ${game.attempts} ${game.attempts === 1 ? 'pista' : 'pistas'}.` : `La palabra era «${game.card.word}». Otra tarjeta, otra oportunidad.`}</p><button className="button primary" onClick={restart} disabled={busy}>Volvé a jugar <span aria-hidden="true">↗</span></button></div> : <form className="clue-form" onSubmit={send}><label htmlFor="clue">Escribí tu pista</label><textarea ref={input} id="clue" value={clue} maxLength={160} rows={2} disabled={busy} aria-describedby={error ? 'clue-help clue-error' : 'clue-help'} placeholder="Pensá en algo que solo vos conectarías…" onChange={event => { setClue(event.target.value); pending.current = null; saveDraft(game.id, event.target.value, null); }} /><div className="form-actions"><span id="clue-help">{[...clue].length}/160 · Sin las palabras prohibidas</span><button className="button primary" type="submit" disabled={busy || !clue.trim()}>{busy ? 'Pensando…' : 'Enviar pista'} <span aria-hidden="true">↗</span></button></div></form>}
+          {error && <p id="clue-error" className="game-error" role="alert">{error}</p>}
+        </section>
+      </div>
+      <p className="save-note">Tu ronda se guarda automáticamente. Podés recargar y seguir desde este navegador.</p>
+    </main>
+  );
 }
