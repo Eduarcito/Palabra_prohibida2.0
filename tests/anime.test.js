@@ -34,5 +34,7 @@ test('la respuesta Demon Slayer gana en la tarjeta Kimetsu no Yaiba y se guarda 
   const result = await submitClue('owner', body, repository, async (_, clue, anime) => parseGuess('Demon Slayer', anime));
   assert.equal(result.answer, 'Demon Slayer');
   assert.equal(result.won, true);
+  const fullTitle = await submitClue('owner', body, repository, async (_, clue, anime) => parseGuess('Demon Slayer: Kimetsu no Yaiba', anime));
+  assert.equal(fullTitle.won, true);
   assert.throws(() => parseGuess('Demon Slayer'));
 });
