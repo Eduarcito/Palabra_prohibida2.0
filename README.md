@@ -2,7 +2,7 @@
 
 Conseguí que la IA adivine tu palabra en cinco pistas, sin usar las tres palabras prohibidas
 
-Next.js (App Router), JavaScript, CSS, Supabase Auth + PostgreSQL y OpenAI Responses API. La primera ronda es **volcán**; el mazo incluye cinco tarjetas. No existe un modo de IA simulada en producción.
+Next.js (App Router), JavaScript, CSS, Supabase Auth + PostgreSQL y OpenAI Responses API. La primera ronda es **volcán**; el mazo incluye 35 tarjetas. No existe un modo de IA simulada en producción.
 
 ## Ejecutar localmente
 
@@ -46,6 +46,14 @@ npm start
 `/api/version` expone el SHA del build. Para un despliegue por CLI sin metadatos Git, pasá `--build-env BUILD_SHA=<SHA completo>` a `vercel --prod`.
 
 Con el servidor local o público disponible, `node scripts/smoke-live.mjs https://TU-URL SHA_COMPLETO` verifica Auth, RLS, duplicados, persistencia y una ronda con **IA real**. Crea dos identidades anónimas de prueba y consume hasta cinco solicitudes de OpenAI; no usa la clave de servicio ni imprime credenciales. Esta prueba de API se complementa con abrir la URL pública y recargar en el navegador.
+
+## Salas con amigos
+
+Aplicá `supabase/migrations/202612120001_rooms.sql` después de la migración individual. La migración incorpora el marcador a la publicación `supabase_realtime`.
+
+En **Jugá con amigos**, elegí un apodo y creá una sala. Compartí el código de ocho caracteres para que tus amigos entren desde la portada. Cada sala juega una tarjeta. Los aciertos se ordenan por pistas usadas y los empates comparten puesto. Podés volver al modo individual desde la portada.
+
+Con las variables reales configuradas, `node scripts/smoke-rooms.mjs URL` crea dos invitados, envía una pista a OpenAI y comprueba la recepción del marcador por WebSocket en el otro navegador.
 
 ## Garantías del servidor
 

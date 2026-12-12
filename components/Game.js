@@ -1,12 +1,15 @@
 'use client';
 import Icon from './Icon';
+import RoomBoard from './RoomBoard';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ensureGuest } from '../lib/browser';
 import { clearDraft, readDraft, saveDraft } from '../lib/draft';
 import SecretCard from './SecretCard';
 import Confetti from './Confetti';
 
-export default function Game() {
+export default function Game({ roomCode }) {
+  const gamePath = roomCode ? `/api/rooms?code=${encodeURIComponent(roomCode)}` : '/api/game';
   const [game, setGame] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -36,24 +39,24 @@ export default function Game() {
     setBusy(true); setError('');
     try {
       await ensureGuest();
-      const data = await api('/api/game', { method: 'POST', body: JSON.stringify({ restart: false }) });
+      const data = await api(gamePath, roomCode ? {} : { method: 'POST', body: JSON.stringify({ restart: false }) });
       acceptGame(data.game, true);
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
-  }, [acceptGame]);
+  }, [acceptGame, gamePath, roomCode]);
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     if (!game) return;
     const sync = async () => {
       if (document.visibilityState !== 'visible' || sending.current) return;
-      try { const data = await api('/api/game'); if (data.game) acceptGame(data.game); } catch { /* Submission shows actionable errors. */ }
+      try { const data = await api(gamePath); if (data.game) acceptGame(data.game); } catch { /* Submission shows actionable errors. */ }
     };
     window.addEventListener('focus', sync);
     document.addEventListener('visibilitychange', sync);
     const timer = setInterval(sync, 6000);
     return () => { clearInterval(timer); window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
-  }, [game?.id, acceptGame]);
+  }, [game?.id, acceptGame, gamePath]);
 
   useEffect(() => {
     const history = historyEnd.current;
@@ -78,7 +81,7 @@ export default function Game() {
       }
       // The database can commit even if its HTTP response is lost.
       try {
-        const data = await api('/api/game');
+        const data = await api(gamePath);
         if (data.game) {
           if (data.game.turns.some(turn => turn.requestId === payload.requestId)) setError('');
           acceptGame(data.game);
@@ -97,14 +100,14 @@ export default function Game() {
     finally { sending.current = false; setBusy(false); }
   }
 
-  if (!game) return <main className="loading-panel"><p className="eyebrow">TU PRÓXIMO RETO TE ESPERA</p><h1>{busy ? 'Preparando tu palabra…' : 'Ya casi estamos.'}</h1>{error && <p role="alert">{error}</p>}<button className="button primary" disabled={busy} onClick={load}>{busy ? 'Conectando…' : 'Volver a intentar'}</button></main>;
+  if (!game) return <main className="loading-panel"><p className="eyebrow">TU PRÓXIMO RETO TE ESPERA</p><h1>{busy ? 'Preparando tu palabra…' : 'Ya casi estamos.'}</h1>{error && <p role="alert">{error}</p>}<button className="button primary" disabled={busy} onClick={load}>{busy ? 'Conectando…' : 'Volver a intentar'}</button>{roomCode && <p><Link href={`/salas?codigo=${encodeURIComponent(roomCode)}`}>Entrar con mi apodo</Link></p>}</main>;
   const finished = game.state !== 'active';
   return (
     <main className="game-page">
       {game.state === 'won' && celebration === game.id && <Confetti />}
-      <div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber).padStart(2, '0')} · MODO INDIVIDUAL</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><span className="session-badge"><Icon name="guest" /> Sesión de invitado</span></div>
+      <div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber ?? 1).padStart(2, '0')} · {roomCode ? 'SALA CON AMIGOS' : 'MODO INDIVIDUAL'}</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><span className="session-badge"><Icon name="guest" /> Sesión de invitado</span></div>
       <div className="game-grid">
-        <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div></aside>
+        <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div>{roomCode && <RoomBoard code={roomCode} gameId={game.id} attempts={game.attempts} />}</aside>
         <section className="conversation" aria-label="Conversación con la IA">
           <div className="conversation-header"><h2><span aria-hidden="true"><Icon name="spark" /></span> Adiviná, IA</h2><span>{finished ? 'Ronda terminada' : `Te quedan ${game.remaining} ${game.remaining === 1 ? 'pista' : 'pistas'}`}</span></div>
           <div ref={historyEnd} className="chat-history" role="log" aria-label="Historial de pistas y respuestas" aria-live="polite">
@@ -112,7 +115,7 @@ export default function Game() {
             {game.turns.map(turn => <div className="turn" key={turn.requestId}><div className="clue-bubble"><span>VOS · PISTA {turn.number}</span><p>{turn.clue}</p></div><div className="guess-bubble"><span className="guess-symbol" aria-hidden="true"><Icon name="spark" /></span><div><span>LA IA PIENSA EN…</span><p>{turn.guess}<span aria-hidden="true">{game.state === 'won' && turn.number === game.attempts ? <Icon name="check" /> : '?'}</span></p></div></div></div>)}
             {busy && <p className="thinking" role="status"><Icon name="spark" /> La IA está conectando tus ideas…</p>}
           </div>
-          {finished ? <div className={`result ${game.state}`} role="status"><span className="eyebrow">{game.state === 'won' ? '¡LO CONSEGUISTE!' : 'SE TERMINARON LAS PISTAS'}</span><h2>{game.state === 'won' ? 'Tu ingenio ganó esta ronda.' : 'Esta vez no conectamos.'}</h2><p>{game.state === 'won' ? `La IA adivinó «${game.card.word}» en ${game.attempts} ${game.attempts === 1 ? 'pista' : 'pistas'}.` : `La palabra era «${game.card.word}». Otra tarjeta, otra oportunidad.`}</p><button className="button primary" onClick={restart} disabled={busy}>Volvé a jugar <span aria-hidden="true"><Icon name="restart" /></span></button></div> : <form className="clue-form" onSubmit={send}><label htmlFor="clue">Escribí tu pista</label><textarea ref={input} id="clue" value={clue} maxLength={160} rows={2} disabled={busy} aria-describedby={error ? 'clue-help clue-error' : 'clue-help'} placeholder="Pensá en algo que solo vos conectarías…" onChange={event => { setClue(event.target.value); pending.current = null; saveDraft(game.id, event.target.value, null); }} /><div className="form-actions"><span id="clue-help">{[...clue].length}/160 · Sin las palabras prohibidas</span><button className="button primary" type="submit" disabled={busy || !clue.trim()}>{busy ? 'Pensando…' : 'Enviar pista'} <span aria-hidden="true"><Icon name="send" /></span></button></div></form>}
+          {finished ? <div className={`result ${game.state}`} role="status"><span className="eyebrow">{game.state === 'won' ? '¡LO CONSEGUISTE!' : 'SE TERMINARON LAS PISTAS'}</span><h2>{game.state === 'won' ? 'Tu ingenio ganó esta ronda.' : 'Esta vez no conectamos.'}</h2><p>{game.state === 'won' ? `La IA adivinó «${game.card.word}» en ${game.attempts} ${game.attempts === 1 ? 'pista' : 'pistas'}.` : `La palabra era «${game.card.word}». Otra tarjeta, otra oportunidad.`}</p>{roomCode ? <Link className="button primary" href="/salas">Volver a salas <Icon name="arrow" /></Link> : <button className="button primary" onClick={restart} disabled={busy}>Volvé a jugar <span aria-hidden="true"><Icon name="restart" /></span></button>}</div> : <form className="clue-form" onSubmit={send}><label htmlFor="clue">Escribí tu pista</label><textarea ref={input} id="clue" value={clue} maxLength={160} rows={2} disabled={busy} aria-describedby={error ? 'clue-help clue-error' : 'clue-help'} placeholder="Pensá en algo que solo vos conectarías…" onChange={event => { setClue(event.target.value); pending.current = null; saveDraft(game.id, event.target.value, null); }} /><div className="form-actions"><span id="clue-help">{[...clue].length}/160 · Sin las palabras prohibidas</span><button className="button primary" type="submit" disabled={busy || !clue.trim()}>{busy ? 'Pensando…' : 'Enviar pista'} <span aria-hidden="true"><Icon name="send" /></span></button></div></form>}
           {error && <p id="clue-error" className="game-error" role="alert">{error}</p>}
         </section>
       </div>
