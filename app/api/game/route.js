@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export async function GET(request) {
   try {
     const { owner, userDb } = await getContext(request);
-    const { data, error } = await userDb.from('games').select('*').eq('owner_id', owner).order('round_number', { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await userDb.from('games').select('*').eq('owner_id', owner).gt('round_number', 0).order('round_number', { ascending: false }).limit(1).maybeSingle();
     if (error) throw new GameError('No pudimos recuperar tu partida. Volvé a intentar.', 503, 'database');
     return json({ game: publicGame(data) });
   } catch (error) { return errorResponse(error); }

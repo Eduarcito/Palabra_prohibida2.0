@@ -20,6 +20,8 @@ before(async () => {
     insert into auth.users values ('${alice}'), ('${bob}');
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/202612110001_individual_rounds.sql', import.meta.url), 'utf8'));
+  await db.exec('create publication supabase_realtime');
+  await db.exec(await readFile(new URL('../supabase/migrations/202612120001_rooms.sql', import.meta.url), 'utf8'));
 });
 after(async () => { await db?.close(); });
 async function rpc(name, args) {
@@ -27,6 +29,39 @@ async function rpc(name, args) {
   const { rows } = await db.query(`select public.${name}(${placeholders}) as result`, args);
   return rows[0].result;
 }
+
+test('dos invitados comparten tarjeta y marcador, conservan su ronda individual y sus pistas privadas', async () => {
+  const players = [randomUUID(), randomUUID(), randomUUID()];
+  for (const id of players) await db.query('insert into auth.users values ($1)', [id]);
+  const [host, guest, outsider] = players;
+  const solo = await rpc('start_game', [host, false]);
+  const creation = randomUUID();
+  const first = await rpc('enter_room', [host, 'Ana', null, creation, 20]);
+  const retry = await rpc('enter_room', [host, 'Ana', null, creation, 0]);
+  assert.equal(first.id, retry.id);
+  const second = await rpc('enter_room', [guest, 'Luz', first.room_code, null, null]);
+  assert.equal(second.card_id, first.card_id);
+  assert.equal((await rpc('enter_room', [guest, 'Luz', first.room_code, null, null])).id, second.id);
+  assert.equal((await rpc('start_game', [host, false])).id, solo.id);
+  const request = randomUUID();
+  const claim = await rpc('claim_turn', [host, first.id, request, 0, 'Una pista privada']);
+  await rpc('finish_turn', [host, first.id, request, claim.lease, 'libro', true]);
+  for (const player of [guest, outsider]) {
+    await db.exec(`set role authenticated; set request.jwt.claim.sub = '${player}';`);
+    try {
+      const scores = (await db.query('select * from public.room_scores')).rows;
+      assert.equal(scores.length, player === guest ? 2 : 0);
+      if (player === guest) {
+        const score = scores.find(s => s.nickname === 'Ana');
+        assert.equal(score.state, 'won');
+        assert.equal(score.attempts, 1);
+        assert.deepEqual(Object.keys(score).sort(), ['attempts','game_id','nickname','room_code','state']);
+      }
+      assert.equal((await db.query('select * from public.games where id = $1', [first.id])).rows.length, 0);
+      await assert.rejects(db.exec('update public.room_scores set attempts = 0'), /permission denied/);
+    } finally { await db.exec('reset role'); }
+  }
+});
 
 test('inicio y recuperación son idempotentes y usan volcán primero', async () => {
   const g = await rpc('start_game', [alice, false]);
