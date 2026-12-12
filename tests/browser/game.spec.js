@@ -27,7 +27,7 @@ async function simulatedServices(page, { win = true } = {}) {
     if (!game.turns.some(t => t.requestId === body.requestId)) {
       game.attempts++;
       game.remaining--;
-      game.turns.push({ requestId: body.requestId, number: game.attempts, clue: body.clue, guess: win && game.attempts === 5 ? 'volcán' : 'faro' });
+      game.turns.push({ requestId: body.requestId, number: game.attempts, clue: body.clue, guess: win && game.attempts === 5 ? 'volcán' : ['faro', 'océano', 'tierra', 'nube', 'isla'][game.attempts - 1] });
       if (game.attempts === 5) game.state = win ? 'won' : 'lost';
     }
     if (loseResponse) { loseResponse = false; return route.abort(); }
@@ -147,15 +147,25 @@ test('invitado, pista rechazada, recarga, quinta pista ganadora y volver a jugar
   await expect(field).toHaveValue('VOLCAN');
   await page.reload();
   await expect(field).toHaveValue('VOLCAN');
+  await page.evaluate(() => document.fonts.ready);
+  const formTop = () => page.locator('.clue-form').evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const restingTop = await formTop();
   for (let i = 1; i <= 5; i++) {
     await field.fill(i === 1 ? 'El de Izalco fue conocido como el Faro del Pacífico' : `Una pista creativa número ${i}`);
     await field.press('Enter');
     await expect.poll(() => services.requests.length).toBe(i + 1);
     await expect(page.getByText(`${i} de 5 pistas usadas`, { exact: true })).toBeVisible();
+    if (i < 5) {
+      await expect(page.locator('.robot-speech')).toHaveText(['¿faro?', '¿océano?', '¿tierra?', '¿nube?'][i - 1]);
+      expect(Math.abs(await formTop() - restingTop)).toBeLessThanOrEqual(1);
+    }
     if (i === 1) {
       await page.reload();
       await expect(page.getByText('1 de 5 pistas usadas', { exact: true })).toBeVisible();
+      await expect(page.locator('.robot-speech')).toHaveText('¿faro?');
+      await page.getByRole('button', { name: 'Ver mis pistas (1)' }).click();
       await expect(page.getByText('El de Izalco fue conocido como el Faro del Pacífico', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Cerrar' }).click();
     }
   }
   await expect(page.getByText('¡LO CONSEGUISTE!', { exact: true })).toBeVisible();
@@ -192,7 +202,7 @@ test('fallo de IA conserva pista e identificador al recargar; respuesta perdida 
   await expect(page.getByText('2 de 5 pistas usadas', { exact: true })).toBeVisible();
   await expect(field).toHaveValue('');
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
-  const chatBounds = await page.getByRole('log').boundingBox();
+  const chatBounds = await page.locator('.robot-panel').boundingBox();
   const formBounds = await page.locator('.clue-form').boundingBox();
   expect(formBounds.y).toBeGreaterThanOrEqual(chatBounds.y + chatBounds.height - 1);
   await page.screenshot({ path: testInfo.outputPath('conversacion.png'), fullPage: true });

@@ -96,3 +96,25 @@ body {
   .poster-header { padding-left: 140px; padding-right: 140px; }
   .music-control { position: absolute; right: 0; }
 }
+
+.robot-panel { padding: 0 20px 4px; }
+.empty-chat.robot-stage { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 12px; min-height: 0; height: clamp(112px, 15vw, 168px); padding: 0; }
+.robot-stage .robot-host { height: 100%; width: auto; max-width: 40%; object-fit: contain; }
+.robot-stage .robot-speech { box-sizing: border-box; display: grid; place-items: center; width: min(52%, 218px); height: 90px; padding: 10px; }
+.robot-stage .robot-speech span { max-height: 100%; max-width: 100%; overflow: auto; overflow-wrap: anywhere; }
+.history-link, .turn-history button { color: var(--mint); background: transparent; border: 1px solid var(--border); border-radius: 14px; padding: 7px 12px; }
+.history-link { display: block; margin: 0 0 0 auto; min-height: 32px; font-size: 12px; }
+.history-link:disabled { cursor: default; }
+.turn-history { width: min(90vw, 480px); max-height: 72dvh; overflow-y: auto; padding: 20px; border: 2px solid var(--border); background: var(--bg); color: var(--cream); border-radius: 18px; }
+.turn-history::backdrop { background: #140a28bb; }
+.turn-history header { display: flex; align-items: center; justify-content: space-between; }
+.turn-history h2 { font: 400 24px var(--display); margin: 0; }
+.turn-history ol { padding-left: 24px; }
+.turn-history li { padding: 8px 0; overflow-wrap: anywhere; }
+.turn-history li p { margin: 0 0 6px; }
+.turn-history strong { color: var(--mint); }
+@media (max-width: 620px) {
+  .robot-panel { padding: 0 14px; }
+  .empty-chat.robot-stage { height: 98px; }
+  .robot-stage .robot-speech { height: 76px; }
+}

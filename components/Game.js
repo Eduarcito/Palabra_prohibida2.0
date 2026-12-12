@@ -1,6 +1,7 @@
 'use client';
 import Icon from './Icon';
 import RoomBoard from './RoomBoard';
+import RobotReply from './RobotReply';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ensureGuest } from '../lib/browser';
@@ -19,7 +20,6 @@ export default function Game({ roomCode }) {
   const sending = useRef(false);
   const pending = useRef(null);
   const input = useRef(null);
-  const historyEnd = useRef(null);
   const previous = useRef(null);
   const [celebration, setCelebration] = useState(null);
 
@@ -62,11 +62,6 @@ export default function Game({ roomCode }) {
     const timer = setInterval(sync, 6000);
     return () => { clearInterval(timer); window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
   }, [game?.id, acceptGame, gamePath]);
-
-  useEffect(() => {
-    const history = historyEnd.current;
-    if (history) history.scrollTop = history.scrollHeight;
-  }, [game?.attempts, busy]);
 
   async function send(event) {
     event.preventDefault();
@@ -132,11 +127,7 @@ export default function Game({ roomCode }) {
         <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div>{roomCode && <RoomBoard code={roomCode} gameId={game.participantId} attempts={game.attempts} />}</aside>
         <section className="conversation" aria-label="Conversación con la IA">
           <div className="conversation-header"><h1>Dale una pista a la IA</h1><span>{finished ? 'Ronda terminada' : `Te quedan ${game.remaining} ${game.remaining === 1 ? 'pista' : 'pistas'}`}</span></div>
-          <div ref={historyEnd} className="chat-history" role="log" aria-label="Historial de pistas y respuestas" aria-live="polite">
-            {!game.turns.length && <div className="empty-chat"><img className="robot-host" src="/robot.svg" width="190" height="180" alt="" /><p className="robot-speech">¿Qué tengo que adivinar?</p></div>}
-            {game.turns.map(turn => <div className="turn" key={turn.requestId}><div className="clue-bubble"><span>VOS · PISTA {turn.number}</span><p>{turn.clue}</p></div><div className="guess-bubble"><img className="guess-avatar" src="/robot.svg" width="48" height="46" alt="" /><div><span>LA IA PIENSA EN…</span><p>{turn.guess}<span aria-hidden="true">{game.state === 'won' && turn.number === game.attempts ? <Icon name="check" /> : '?'}</span></p></div></div></div>)}
-            {busy && <p className="thinking" role="status"><Icon name="spark" /> La IA está conectando tus ideas…</p>}
-          </div>
+          <RobotReply key={game.id} turns={game.turns} thinking={busy && !finished} won={game.state === 'won'} />
           {finished ? <div className={`result ${game.state}`} role="status"><span className="eyebrow">{game.state === 'won' ? '¡LO CONSEGUISTE!' : 'SE TERMINARON LAS PISTAS'}</span><h2>{game.state === 'won' ? 'Tu ingenio ganó esta ronda.' : 'Esta vez no conectamos.'}</h2><p>{game.state === 'won' ? `La IA adivinó «${game.card.word}» en ${game.attempts} ${game.attempts === 1 ? 'pista' : 'pistas'}.` : `La palabra era «${game.card.word}». Otra tarjeta, otra oportunidad.`}</p><button className="button primary" onClick={restart} disabled={busy}>{roomCode ? `Siguiente tarjeta · ${game.roomStage + 1} de 10` : 'Volvé a jugar'} <Icon name={roomCode ? 'arrow' : 'restart'} /></button></div> : <form className="clue-form" onSubmit={send}><label htmlFor="clue">Escribí tu pista</label><input type="text" enterKeyHint="send" ref={input} id="clue" value={clue} maxLength={160} disabled={busy} aria-describedby={error ? 'clue-help clue-error' : 'clue-help'} placeholder="Pensá en algo que solo vos conectarías…" onChange={event => { setClue(event.target.value); pending.current = null; saveDraft(game.id, event.target.value, null); }} /><div className="form-actions"><span id="clue-help">{[...clue].length}/160 · Sin las palabras prohibidas</span><button className="button primary" type="submit" disabled={busy || !clue.trim()}>{busy ? 'Pensando…' : 'Enviar pista'} <span aria-hidden="true"><Icon name="send" /></span></button></div></form>}
           {error && <p id="clue-error" className="game-error" role="alert">{error}</p>}
         </section>

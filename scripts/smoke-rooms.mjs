@@ -33,10 +33,11 @@ try {
   await host.getByRole('button', { name: 'Enviar pista' }).click();
   await expect(guest.locator('.room-board li').filter({ hasText: 'Alba' })).toContainText('1 pista', { timeout: 45000 });
   await expect.poll(() => realtimeUpdate, { timeout: 12000 }).toBe(true);
-  await expect(guest.getByRole('log')).not.toContainText(clue);
+  await expect(guest.locator('.robot-panel')).not.toContainText(clue);
   await expect(guest.getByText('0 de 5 pistas usadas')).toBeVisible();
   await host.reload();
-  await expect(host.getByRole('log')).toContainText(clue);
+  await host.getByRole('button', { name: 'Ver mis pistas (1)' }).click();
+  await expect(host.getByRole('dialog')).toContainText(clue);
   await host.goto(new URL('/jugar', origin).href);
   await expect(host.getByText('0 de 5 pistas usadas')).toBeVisible();
   assert.equal(await host.locator('.room-board').count(), 0);
