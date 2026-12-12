@@ -19,3 +19,24 @@
   to { transform: translate(var(--drift), calc(100dvh + 60px)) rotate(var(--spin)); }
 }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+.ui-icon { display: inline-block; vertical-align: -.13em; flex: none; }
+.edition, .session-badge { display: inline-flex; align-items: center; gap: .65em; }
+.edition .ui-icon { color: var(--mint); font-size: 17px; }
+.button .ui-icon { font-size: 18px; }
+.guess-bubble p .ui-icon { margin-left: 8px; }
+.ai-orb { display: grid; place-items: center; width: 62px; height: 62px; border: 1px solid #786584; border-radius: 50%; background: #40304d; }
+.conversation-header > span { border-radius: 20px; padding: 6px 9px; background: #473552; color: var(--cream); }
+@media (max-width: 620px) {
+  .game-page .secret-card { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; text-align: left; padding: 15px 18px; }
+  .game-page .card-top, .game-page .forbidden { grid-column: 1 / -1; }
+  .game-page .secret-card h2 { font-size: clamp(27px, 8vw, 38px); margin: 12px 0; overflow-wrap: anywhere; }
+  .game-page .card-art { height: 62px; }
+  .game-page .forbidden { padding-top: 10px; }
+  .game-page .forbidden ul { justify-content: flex-start; margin: 8px 0 0; }
+  .game-page .card-foot { display: none; }
+  .game-page .privacy-note { margin: 17px 0 8px; }
+  .chat-history .empty-chat { min-height: 120px; padding: 8px 0; }
+  .empty-chat .ai-orb { width: 34px; height: 34px; font-size: 22px; margin-bottom: 8px; }
+  .chat-history { min-height: 145px; }
+}
