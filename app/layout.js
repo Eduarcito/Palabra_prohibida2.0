@@ -1,4 +1,5 @@
 import './globals.css';
+import './poster.css';
 
 const description = 'Conseguí que la IA adivine tu palabra en cinco pistas, sin usar las tres palabras prohibidas';
 
@@ -10,7 +11,7 @@ export const metadata = {
   twitter: { card: 'summary', title: 'La palabra prohibida', description },
 };
 
-export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#241235' };
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#211040' };
 
 export default function RootLayout({ children }) {
   return <html lang="es-SV"><body>{children}</body></html>;

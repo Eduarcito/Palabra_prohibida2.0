@@ -1,0 +1,89 @@
+@font-face {
+  font-family: "Young Serif";
+  src: url("/fonts/YoungSerif-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+:root {
+  --bg: #211040;
+  --panel: #2b174e;
+  --ink: #24103d;
+  --cream: #fff0d7;
+  --mint: #69efb3;
+  --coral: #ff806b;
+  --border: #7052a0;
+  --muted: #dbcae5;
+  --display: "Young Serif", Georgia, serif;
+}
+body {
+  background: url("/paper-grain.svg"), radial-gradient(ellipse at 75% 0%, #34205c, transparent 60%), var(--bg);
+  min-height: 100vh;
+}
+.shell { max-width: 1360px; }
+.poster-header { display: flex; justify-content: center; align-items: center; gap: 24px; position: relative; padding: 24px 0 20px; }
+.poster-brand { position: relative; display: inline-flex; align-items: center; gap: .25em; font: 400 clamp(24px, 4.5vw, 64px)/1.1 var(--display); letter-spacing: -.05em; }
+.poster-brand::after { content: ""; position: absolute; bottom: -.15em; left: 26%; width: 51%; height: .13em; border-radius: 70% 30% 50% 25%; background: var(--coral); transform: rotate(-1deg); }
+.brand-rays { display: inline-block; width: .55em; height: .75em; background: var(--coral); clip-path: polygon(0 4%, 19% 0, 87% 30%, 79% 39%, 2% 20%, 0 4%, 0 48%, 82% 45%, 94% 54%, 5% 62%, 0 48%, 0 96%, 73% 68%, 82% 74%, 20% 100%, 0 96%); }
+.brand-rays:last-child { transform: scaleX(-1); }
+.poster-code { background: var(--mint); color: var(--ink); font-weight: 800; border-radius: 99px; padding: 7px 14px; }
+.hero-copy h1, .room-lobby h1, .room-finish h1 { font-family: var(--display); font-weight: 400; }
+.button { border-radius: 16px; }
+.primary { box-shadow: 0 3px 0 #307655; }
+.game-page { padding: 16px 0 40px; }
+.game-title { margin-bottom: 14px; align-items: center; }
+.game-title .eyebrow { margin: 0; }
+.game-grid { grid-template-columns: minmax(300px,.82fr) minmax(0,1.18fr); gap: clamp(18px, 2.6vw, 36px); }
+.secret-card { background: url("/paper-grain.svg"), var(--cream); color: var(--ink); padding: 22px 0; border-radius: 26px; box-shadow: 0 6px 0 #ab809e; }
+.card-top { align-items: center; justify-content: center; position: relative; padding: 0 40px; }
+.card-top span:first-child { display: inline-block; background: var(--mint); color: var(--ink); font-weight: 800; font-size: clamp(15px, 1.7vw, 23px); letter-spacing: -.035em; padding: 5px 18px; border-radius: 68% 20% 64% 18% / 34% 54% 39% 60%; transform: rotate(-2deg); }
+.card-top span:last-child { position: absolute; right: 12px; font-size: 9px; }
+.secret-card h2 { text-transform: uppercase; font: 900 clamp(32px, 4.8vw, 68px)/1.1 system-ui,sans-serif; letter-spacing: -.055em; margin: 13px 8px; overflow-wrap: anywhere; }
+.card-art { object-fit: contain; height: clamp(145px, 14vw, 198px); }
+.card-art[src$="/volcano.svg"] { object-fit: cover; }
+.forbidden { border: 0; padding: 17px 9px 0; }
+.forbidden p { color: var(--ink); font: 400 19px/1.2 var(--display); letter-spacing: -.04em; margin: 0; }
+.forbidden p::before, .forbidden p::after { content: ""; display: inline-block; width: 24px; height: 2px; background: currentColor; vertical-align: middle; margin: 0 10px; }
+.forbidden ul { margin: 12px 0 0; }
+.forbidden li { background: #ff826c; color: #35102e; border: 0; border-radius: 20px; padding: 6px 14px; font-size: 16px; }
+.conversation { border: 3px solid var(--border); border-radius: 25px; background: #241046; }
+.conversation-header { align-items: flex-start; flex-wrap: wrap; padding: 20px 24px 10px; border: 0; }
+.conversation-header h1 { font: 400 clamp(25px, 3vw, 42px)/1.14 var(--display); letter-spacing: -.045em; margin: 0; }
+.conversation-header > span { align-self: center; background: #44305f; }
+.chat-history .empty-chat { display: flex; flex-direction: row; gap: 5px; align-items: center; min-height: 150px; padding: 0; }
+.chat-history { min-height: 165px; }
+.robot-host { width: clamp(94px, 12vw, 165px); height: auto; flex: none; }
+.empty-chat .robot-speech { position: relative; max-width: 218px; padding: 17px 20px; margin: 0; border-radius: 22px 22px 22px 3px; background: var(--cream); color: var(--ink); font: 400 clamp(17px, 1.6vw, 24px)/1.15 var(--display); }
+.robot-speech::before { content: ""; position: absolute; left: -13px; bottom: 1px; border: 8px solid transparent; border-right-color: var(--cream); border-bottom-color: var(--cream); }
+.guess-avatar { object-fit: contain; }
+.clue-form { background: transparent; padding: 12px 20px 18px; border-top: 0; }
+.clue-form input { background: var(--cream); border: 3px solid var(--mint); color: var(--ink); }
+.clue-form input::placeholder { color: #665575; }
+.form-actions { display: flex; flex-direction: column-reverse; gap: 8px; }
+.form-actions .button { width: 100%; font-size: 18px; }
+.room-board, .room-form { border: 2px solid var(--border); border-radius: 20px; }
+.room-board h2 { font: 400 25px var(--display); }
+.room-finish .room-board li { padding: 14px 0; }
+.room-finish .room-board li:first-child b { color: var(--mint); }
+@media (max-width: 760px) {
+  .game-grid { grid-template-columns: minmax(0,1fr); }
+  .game-grid aside { max-width: 100%; width: 100%; }
+  .game-page .secret-card { display: grid; grid-template-columns: minmax(0,1fr) 105px; align-items: center; text-align: left; padding: 12px 15px; }
+  .game-page .card-top, .game-page .forbidden { grid-column: 1 / -1; }
+  .game-page .card-top { padding: 0; justify-content: flex-start; }
+  .game-page .card-art { height: 61px; border-radius: 8px; }
+  .game-page .secret-card h2 { margin: 9px 0; font-size: clamp(24px, 7vw, 38px); }
+  .game-page .forbidden { padding: 3px 0 0; }
+  .game-page .forbidden p { font: 700 12px system-ui,sans-serif; }
+  .game-page .forbidden p::before, .game-page .forbidden p::after { display: none; }
+  .game-page .forbidden ul { justify-content: flex-start; margin: 6px 0 0; }
+  .forbidden li { font-size: 14px; }
+  .poster-header { flex-wrap: wrap; gap: 14px; padding: 20px 0 12px; }
+  .poster-code { font-size: 11px; padding: 4px 10px; }
+  .game-title { flex-direction: row; flex-wrap: wrap; gap: 5px; }
+  .game-title .session-badge:not(button) { display: none; }
+  .game-tools .sound-toggle { min-height: 36px; }
+  .conversation-header { padding: 15px 14px 0; gap: 6px; }
+  .conversation-header h1 { white-space: normal; }
+  .chat-history .empty-chat { min-height: 90px; }
+  .chat-history { min-height: 109px; padding: 8px 14px; }
+  .clue-form { padding: 9px 14px 14px; }
+}
