@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { browserSupabase } from '../lib/browser';
 import { rankScores } from '../lib/ranking';
 
-const labels = { active: 'Jugando', won: 'Acertó', lost: 'Sin pistas' };
 
-export default function RoomBoard({ code, gameId, attempts }) {
+
+export default function RoomBoard({ code, gameId, attempts, finalView = false }) {
   const [scores, setScores] = useState([]);
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -15,7 +15,7 @@ export default function RoomBoard({ code, gameId, attempts }) {
     let request = 0;
     async function refresh() {
       const seq = ++request;
-      const { data, error } = await db.from('room_scores').select('game_id,nickname,state,attempts').eq('room_code', code);
+      const { data, error } = await db.from('room_scores').select('game_id,nickname,completed,wins,attempts').eq('room_code', code);
       if (!active || seq !== request) return;
       setError(Boolean(error));
       if (!error) setScores(rankScores(data));
@@ -33,11 +33,12 @@ export default function RoomBoard({ code, gameId, attempts }) {
       <button type="button" onClick={async () => {
         try { await navigator.clipboard.writeText(code); setCopied(true); } catch { setCopied(false); }
       }}>{copied ? 'Código copiado' : 'Copiar código'}</button></header>
-    <h2>Marcador</h2>
+    <h2>{finalView ? (scores.length && scores.every(s => s.completed === 10) ? 'Ranking final' : 'Ranking en vivo') : 'Marcador'}</h2>
+    {finalView && <p>Más aciertos primero. A igual cantidad, gana quien usó menos pistas. Los puestos se actualizan cuando terminan tus amigos.</p>}
     {error && <p role="status">Reconectando el marcador…</p>}
     <ol aria-live="polite">{scores.map(s => <li key={s.game_id}>
       <b>{s.place ? `${s.place}. ` : ''}{s.nickname}{s.game_id === gameId ? ' (vos)' : ''}</b>
-      <span>{labels[s.state]} · {s.attempts} {s.attempts === 1 ? 'pista' : 'pistas'}</span>
+      <span>{s.completed === 10 ? 'Terminó' : `${s.completed}/10 terminadas`} · {s.wins} {s.wins === 1 ? 'acierto' : 'aciertos'} · {s.attempts} {s.attempts === 1 ? 'pista' : 'pistas'}</span>
     </li>)}</ol>
   </section>;
 }

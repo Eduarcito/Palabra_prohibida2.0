@@ -51,7 +51,7 @@ Con el servidor local o público disponible, `node scripts/smoke-live.mjs https:
 
 Aplicá `supabase/migrations/202612120001_rooms.sql` después de la migración individual. La migración incorpora el marcador a la publicación `supabase_realtime`.
 
-En **Jugá con amigos**, elegí un apodo y creá una sala. Compartí el código de ocho caracteres para que tus amigos entren desde la portada. Cada sala juega una tarjeta. Los aciertos se ordenan por pistas usadas y los empates comparten puesto. Podés volver al modo individual desde la portada.
+En **Jugá con amigos**, elegí un apodo y creá una sala. Compartí el código de ocho caracteres para que tus amigos entren desde la portada. Aplicá también `supabase/migrations/202612120002_ten_cards.sql`. Cada jugador recorre las mismas diez tarjetas a su ritmo. Después de la décima aparece el ranking de la sala. Se ordena por aciertos y luego por menos pistas totales. Los empates comparten puesto. Podés volver al modo individual desde la portada.
 
 Con las variables reales configuradas, `node scripts/smoke-rooms.mjs URL` crea dos invitados, envía una pista a OpenAI y comprueba la recepción del marcador por WebSocket en el otro navegador.
 

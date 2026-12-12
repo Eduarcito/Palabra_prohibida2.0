@@ -69,3 +69,9 @@
 .game-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .sound-toggle { background: var(--panel); min-height: 44px; }
 .sound-toggle .ui-icon { font-size: 18px; }
+
+.room-finish { max-width: 710px; margin: 45px auto; }
+.room-finish h1 { font-size: clamp(34px, 5vw, 54px); }
+.room-board li { flex-wrap: wrap; }
+.room-board li span { white-space: normal; }
+.room-finish .room-board p { color: var(--muted); line-height: 1.5; }

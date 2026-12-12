@@ -13,7 +13,7 @@ export async function GET(request) {
   try {
     const code = roomCode(new URL(request.url).searchParams.get('code'));
     const { owner, userDb } = await getContext(request);
-    const { data, error } = await userDb.from('games').select('*').eq('owner_id', owner).eq('room_code', code).maybeSingle();
+    const { data, error } = await userDb.from('games').select('*').eq('owner_id', owner).eq('room_code', code).order('room_stage', { ascending: false }).limit(1).maybeSingle();
     if (error) throw new GameError('No pudimos recuperar la sala. Intentá de nuevo.', 503);
     if (!data) throw new GameError('Entrá a la sala con tu apodo y el código.', 404, 'not_member');
     return json({ game: publicGame(data) });
@@ -24,6 +24,13 @@ export async function POST(request) {
   try {
     const { owner, admin } = await getContext(request);
     const body = await readBody(request);
+    if (body.action === 'advance') {
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.gameId)) throw new GameError('Recargá la sala para continuar.', 400);
+      const { data, error } = await admin.rpc('advance_room', { p_owner: owner, p_code: roomCode(body.code), p_previous: body.gameId });
+      if (error) throw new GameError('No pudimos abrir la siguiente tarjeta. Volvé a intentar.', 503);
+      if (data.error) throw new GameError('Entrá a la sala con tu apodo.', 404);
+      return json({ game: publicGame(data) });
+    }
     const name = typeof body.nickname === 'string' ? body.nickname.trim() : '';
     if (!name || [...name].length > 24) throw new GameError('Usá un apodo de hasta 24 caracteres.', 400);
     const create = body.action === 'create';

@@ -49,7 +49,7 @@ test('portada: metadatos, frase exacta y diseño sin desbordamiento', async ({ p
 test('crea una sala, abre su tarjeta privada y muestra puestos compartidos', async ({ page }) => {
   await simulatedServices(page);
   const code = 'A0B1C2D3';
-  const game = { id: 'room-game', roundNumber: null, card: CARDS[17], state: 'active', attempts: 0, remaining: 5, turns: [] };
+  const game = { id: 'room-game', participantId: 'room-game', roomStage: 1, roundNumber: null, card: CARDS[17], state: 'active', attempts: 0, remaining: 5, turns: [] };
   await page.route('**/api/rooms', async route => {
     const body = route.request().postDataJSON();
     expect(body.action).toBe('create');
@@ -58,9 +58,9 @@ test('crea una sala, abre su tarjeta privada y muestra puestos compartidos', asy
   });
   await page.route('**/api/rooms?code=*', route => route.fulfill({ json: { game } }));
   await page.route('**/rest/v1/room_scores?*', route => route.fulfill({ json: [
-    { game_id: 'b', nickname: 'Beto', attempts: 2, state: 'won' },
-    { game_id: 'a', nickname: 'Ana', attempts: 2, state: 'won' },
-    { game_id: game.id, nickname: 'Luz', attempts: 0, state: 'active' },
+    { game_id: 'b', nickname: 'Beto', attempts: 12, completed: 10, wins: 9 },
+    { game_id: 'a', nickname: 'Ana', attempts: 12, completed: 10, wins: 9 },
+    { game_id: game.id, nickname: 'Luz', attempts: 0, completed: 0, wins: 0 },
   ] }));
   await page.goto('/');
   await page.getByRole('link', { name: 'Jugá con amigos' }).click();
@@ -72,6 +72,46 @@ test('crea una sala, abre su tarjeta privada y muestra puestos compartidos', asy
   await expect(page.getByText('1. Beto')).toBeVisible();
   await expect(page.getByText('Luz (vos)')).toBeVisible();
   await expect(page.getByLabel('Escribí tu pista')).toBeVisible();
+});
+
+test('sigue en la sala hasta la décima tarjeta y conserva el ranking al recargar', async ({ page }) => {
+  await simulatedServices(page);
+  const code = 'ABCD1234';
+  let stage = 1;
+  let finished = false;
+  const game = () => ({
+    id: `card-${stage}`, participantId: 'member', roomStage: stage, card: CARDS[stage - 1],
+    state: finished ? 'won' : 'active', attempts: Number(finished), remaining: finished ? 4 : 5,
+    turns: finished ? [{ requestId: 'saved', number: 1, clue: 'Un recuerdo', guess: CARDS[stage - 1].word }] : [],
+  });
+  await page.route('**/api/rooms?code=*', route => route.fulfill({ json: { game: game() } }));
+  await page.route('**/api/rooms', route => {
+    expect(route.request().postDataJSON().gameId).toBe(game().id);
+    expect(finished).toBe(true);
+    stage++; finished = false;
+    return route.fulfill({ json: { game: game() } });
+  });
+  await page.route('**/api/clue', route => {
+    finished = true;
+    return route.fulfill({ json: { game: game() } });
+  });
+  await page.route('**/rest/v1/room_scores?*', route => route.fulfill({ json: [
+    { game_id: 'member', nickname: 'Luz', completed: stage - Number(!finished), wins: stage - Number(!finished), attempts: stage },
+    { game_id: 'guest', nickname: 'Ana', completed: 3, wins: 2, attempts: 8 },
+  ] }));
+  await page.goto(`/salas/${code}`);
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.getByText(`TARJETA ${i} DE 10 · SALA CON AMIGOS`)).toBeVisible();
+    const input = page.getByLabel('Escribí tu pista');
+    await input.fill('Un recuerdo');
+    await input.press('Enter');
+    if (i < 10) await page.getByRole('button', { name: /Siguiente tarjeta/ }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Terminaste la partida.' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('1. Luz (vos)')).toBeVisible();
+  await expect(page.getByText('Ana', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Volver a salas' })).toBeVisible();
 });
 
 test('invitado, pista rechazada, recarga, quinta pista ganadora y volver a jugar', async ({ page }, testInfo) => {

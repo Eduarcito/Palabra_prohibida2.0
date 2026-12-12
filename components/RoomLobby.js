@@ -32,7 +32,7 @@ export default function RoomLobby({ initialCode }) {
   }
   return <main className="room-lobby">
     <h1>Jugá con <span>amigos.</span></h1>
-    <p>Compartan la tarjeta. Cada quien le da sus propias pistas a la IA. Gana quien acierte con menos pistas.</p>
+    <p>Jugá las mismas diez tarjetas que tus amigos, a tu ritmo y con pistas privadas. Gana quien consiga más aciertos. Si empatan, cuenta quién usó menos pistas.</p>
     <form onSubmit={enter} className="room-form">
       <div className="room-modes">{['Crear sala','Entrar con código'].map((label, i) =>
         <button key={label} type="button" disabled={busy} aria-pressed={join === Boolean(i)} onClick={() => { setJoin(Boolean(i)); setError(''); }}>{label}</button>)}</div>

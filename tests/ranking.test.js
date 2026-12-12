@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rankScores } from '../lib/ranking.js';
 
-test('solo clasifican los aciertos, en menos pistas, con puesto compartido', () => {
-  const rows = [['A','active',0],['B','won',4],['C','lost',5],['D','won',2],['E','won',2]];
-  const scores = rows.map(([nickname,state,attempts]) => ({ game_id:nickname, nickname, state, attempts }));
-  assert.deepEqual(rankScores(scores).map(s => [s.nickname,s.place]), [['D',1],['E',1],['B',3],['A',null],['C',null]]);
+test('clasifica a todos los finalistas por aciertos y pistas, con empates y jugadores pendientes', () => {
+  const rows = [['Ana',10,8,17],['Beto',10,9,19],['Diego',10,9,20],['Luz',10,9,19],['Paz',10,0,50],['Sol',4,4,4]];
+  const scores = rows.map(([nickname,completed,wins,attempts]) => ({ game_id:nickname, nickname, completed, wins, attempts }));
+  assert.deepEqual(rankScores(scores).map(s => [s.nickname,s.place]), [['Beto',1],['Luz',1],['Diego',3],['Ana',4],['Paz',5],['Sol',null]]);
 });
