@@ -22,6 +22,7 @@ before(async () => {
   await db.exec(await readFile(new URL('../supabase/migrations/202612110001_individual_rounds.sql', import.meta.url), 'utf8'));
   await db.exec('create publication supabase_realtime');
   await db.exec(await readFile(new URL('../supabase/migrations/202612120001_rooms.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202612120002_ten_cards.sql', import.meta.url), 'utf8'));
 });
 after(async () => { await db?.close(); });
 async function rpc(name, args) {
@@ -55,7 +56,7 @@ test('dos invitados comparten tarjeta y marcador, conservan su ronda individual 
         const score = scores.find(s => s.nickname === 'Ana');
         assert.equal(score.state, 'won');
         assert.equal(score.attempts, 1);
-        assert.deepEqual(Object.keys(score).sort(), ['attempts','game_id','nickname','room_code','state']);
+        assert.deepEqual(Object.keys(score).sort(), ['attempts','completed','game_id','nickname','room_code','state','wins']);
       }
       assert.equal((await db.query('select * from public.games where id = $1', [first.id])).rows.length, 0);
       await assert.rejects(db.exec('update public.room_scores set attempts = 0'), /permission denied/);
@@ -71,6 +72,41 @@ test('inicio y recuperación son idempotentes y usan volcán primero', async () 
   assert.equal(g.id, tab.id);
   assert.equal(g.card_id, 0);
   assert.equal(g.attempts, 0);
+});
+
+test('diez tarjetas compartidas a ritmos distintos, con avance idempotente y puntajes acumulados', async () => {
+  const players = [randomUUID(), randomUUID()];
+  for (const id of players) await db.query('insert into auth.users values ($1)', [id]);
+  const first = await rpc('enter_room', [players[0], 'Sol', null, randomUUID(), 16]);
+  const code = first.room_code;
+  const guest = await rpc('enter_room', [players[1], 'Luz', code, null, null]);
+  const decks = [];
+  for (const initial of [first, guest]) {
+    let g = initial;
+    const deck = [];
+    for (let stage = 1; stage <= 10; stage++) {
+      assert.equal(g.room_stage, stage);
+      deck.push(g.card_id);
+      const advance = () => rpc('advance_room', [g.owner_id, code, g.id]);
+      assert.equal((await advance()).id, g.id);
+      const won = stage > 1;
+      for (let i = 0; i < (won ? 1 : 5); i++) {
+        const request = randomUUID();
+        const claim = await rpc('claim_turn', [g.owner_id, g.id, request, i, 'Una pista privada']);
+        await rpc('finish_turn', [g.owner_id, g.id, request, claim.lease, 'ejemplo', won]);
+      }
+      const next = await advance();
+      assert.equal((await advance()).id, next.id);
+      if (stage === 10) assert.equal(next.id, g.id);
+      g = next;
+    }
+    assert.equal(new Set(deck).size, 10);
+    decks.push(deck);
+    const { rows } = await db.query('select wins, completed, attempts from public.room_scores where game_id = $1', [initial.id]);
+    assert.deepEqual(rows[0], { wins: 9, completed: 10, attempts: 14 });
+    if (initial === first) assert.equal((await rpc('enter_room', [players[1], 'Luz', code, null, null])).room_stage, 1);
+  }
+  assert.deepEqual(decks[0], decks[1]);
 });
 
 test('RLS oculta partidas ajenas y bloquea escrituras y RPC desde el navegador', async () => {
