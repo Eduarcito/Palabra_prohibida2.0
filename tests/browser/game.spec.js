@@ -80,8 +80,9 @@ test('invitado, pista rechazada, recarga, quinta pista ganadora y volver a jugar
   await page.getByRole('link', { name: 'Jugá como invitado' }).click();
   await expect(page.getByRole('heading', { name: 'volcán', exact: true })).toBeVisible();
   const field = page.getByLabel('Escribí tu pista');
+  await expect(field).toHaveAttribute('enterkeyhint', 'send');
   await field.fill('VOLCAN');
-  await page.getByRole('button', { name: 'Enviar pista' }).click();
+  await field.press('Enter');
   await expect(page.getByRole('main').getByRole('alert')).toContainText('No podés usar');
   await expect(page.getByText('0 de 5 pistas usadas', { exact: true })).toBeVisible();
   await expect(field).toHaveValue('VOLCAN');
@@ -89,7 +90,8 @@ test('invitado, pista rechazada, recarga, quinta pista ganadora y volver a jugar
   await expect(field).toHaveValue('VOLCAN');
   for (let i = 1; i <= 5; i++) {
     await field.fill(i === 1 ? 'El de Izalco fue conocido como el Faro del Pacífico' : `Una pista creativa número ${i}`);
-    await page.getByRole('button', { name: 'Enviar pista' }).click();
+    await field.press('Enter');
+    await expect.poll(() => services.requests.length).toBe(i + 1);
     await expect(page.getByText(`${i} de 5 pistas usadas`, { exact: true })).toBeVisible();
     if (i === 1) {
       await page.reload();
