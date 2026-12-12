@@ -1,11 +1,13 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import Icon from './Icon';
 
 const Music = createContext(null);
 
 export function MusicProvider({ children }) {
   const audio = useRef(null);
+  const manuallyPaused = useRef(false);
   const wanted = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -19,8 +21,15 @@ export function MusicProvider({ children }) {
     });
   }
 
+  function startGameMusic() {
+    if (manuallyPaused.current || !audio.current.paused) return;
+    wanted.current = true;
+    play();
+  }
+
   function toggle() {
     wanted.current = !wanted.current;
+    manuallyPaused.current = !wanted.current;
     if (wanted.current) play();
     else audio.current.pause();
   }
@@ -34,11 +43,20 @@ export function MusicProvider({ children }) {
     return () => document.removeEventListener('visibilitychange', visibility);
   }, []);
 
-  return <Music.Provider value={{ playing, toggle, failed }}>
+  return <Music.Provider value={{ playing, toggle, failed, startGameMusic }}>
     <audio ref={audio} src="/audio/misterio.wav" loop preload="none"
       onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} />
     {children}
   </Music.Provider>;
+}
+
+export function useStartGameMusic() {
+  return useContext(Music).startGameMusic;
+}
+
+export function PlayLink(props) {
+  const start = useStartGameMusic();
+  return <Link {...props} onNavigate={start} />;
 }
 
 export default function MusicButton() {

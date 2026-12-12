@@ -1,11 +1,12 @@
 'use client';
 import { useRef, useState } from 'react';
-import Link from 'next/link';
+import { PlayLink, useStartGameMusic } from './Music';
 import { useRouter } from 'next/navigation';
 import { api, ensureGuest } from '../lib/browser';
 import Icon from './Icon';
 
 export default function RoomLobby({ initialCode }) {
+  const startMusic = useStartGameMusic();
   const router = useRouter();
   const creation = useRef(null);
   const submitting = useRef(false);
@@ -17,6 +18,7 @@ export default function RoomLobby({ initialCode }) {
   async function enter(event) {
     event.preventDefault();
     if (submitting.current) return;
+    startMusic();
     submitting.current = true;
     setBusy(true); setError('');
     try {
@@ -41,6 +43,6 @@ export default function RoomLobby({ initialCode }) {
       {error && <p role="alert">{error}</p>}
       <button className="button primary" disabled={busy || !name.trim()}>{busy ? 'Entrando…' : join ? 'Entrá a la sala' : 'Creá tu sala'} <Icon name="arrow" /></button>
     </form>
-    <Link href="/jugar">Jugar solo</Link>
+    <PlayLink href="/jugar">Jugar solo</PlayLink>
   </main>;
 }

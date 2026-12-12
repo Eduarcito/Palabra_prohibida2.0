@@ -46,21 +46,24 @@ test('portada: metadatos, frase exacta y diseño sin desbordamiento', async ({ p
   await page.screenshot({ path: testInfo.outputPath('portada.png'), fullPage: true });
 });
 
-test('la música se reproduce en bucle, continúa al navegar y se puede pausar', async ({ page }) => {
-  await page.goto('/');
-  const control = page.getByRole('button', { name: 'Música de fondo' });
-  await expect(control).toHaveAttribute('aria-pressed', 'false');
-  await control.click();
-  await expect(control).toHaveAttribute('aria-pressed', 'true');
-  const audio = page.locator('audio');
-  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(0.3);
-  expect(await audio.evaluate(a => a.loop && a.duration > 29)).toBe(true);
-  await page.getByRole('link', { name: 'Jugá con amigos' }).click();
-  await expect(page).toHaveURL(/\/salas$/);
-  await expect(control).toHaveAttribute('aria-pressed', 'true');
-  await control.click();
-  await expect.poll(() => audio.evaluate(a => a.paused)).toBe(true);
-});
+for (const mode of ['Jugá como invitado', 'Jugá con amigos']) {
+  test(`la música arranca con ${mode} y respeta la pausa`, async ({ page }) => {
+    await simulatedServices(page);
+    await page.goto('/');
+    const control = page.getByRole('button', { name: 'Música de fondo' });
+    await expect(control).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('link', { name: mode }).click();
+    await expect(control).toHaveAttribute('aria-pressed', 'true');
+    const audio = page.locator('audio');
+    await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(0.3);
+    expect(await audio.evaluate(a => a.loop)).toBe(true);
+    await control.click();
+    await page.getByRole('link', { name: 'La palabra prohibida, inicio' }).click();
+    await page.getByRole('link', { name: mode }).click();
+    await expect(control).toHaveAttribute('aria-pressed', 'false');
+    expect(await audio.evaluate(a => a.paused)).toBe(true);
+  });
+}
 
 test('crea una sala, abre su tarjeta privada y muestra puestos compartidos', async ({ page }) => {
   await simulatedServices(page);
