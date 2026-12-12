@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { api, ensureGuest } from '../lib/browser';
 import Icon from './Icon';
 
-export default function RoomLobby({ initialCode }) {
+export default function RoomLobby({ initialCode, anime }) {
   const startMusic = useStartGameMusic();
   const router = useRouter();
   const creation = useRef(null);
@@ -25,7 +25,7 @@ export default function RoomLobby({ initialCode }) {
       await ensureGuest();
       creation.current ??= crypto.randomUUID();
       const data = await api('/api/rooms', { method: 'POST', body: JSON.stringify({
-        nickname: name, action: join ? 'join' : 'create', code, creationId: creation.current,
+        nickname: name, edition: anime ? 'anime' : 'classic', action: join ? 'join' : 'create', code, creationId: creation.current,
       }) });
       router.push(`/salas/${data.code}`);
     } catch (err) {
@@ -33,6 +33,7 @@ export default function RoomLobby({ initialCode }) {
     }
   }
   return <main className="room-lobby">
+    {anime && <p className="eyebrow">ESPECIAL DE ANIME</p>}
     <h1>Jugá con <span>amigos.</span></h1>
     <p>Jugá las mismas diez tarjetas que tus amigos, a tu ritmo y con pistas privadas. Gana quien consiga más aciertos. Si empatan, cuenta quién usó menos pistas.</p>
     <form onSubmit={enter} className="room-form">
@@ -43,6 +44,6 @@ export default function RoomLobby({ initialCode }) {
       {error && <p role="alert">{error}</p>}
       <button className="button primary" disabled={busy || !name.trim()}>{busy ? 'Entrando…' : join ? 'Entrá a la sala' : 'Creá tu sala'} <Icon name="arrow" /></button>
     </form>
-    <PlayLink href="/jugar">Jugar solo</PlayLink>
+    <PlayLink href={anime ? '/jugar?mazo=anime' : '/jugar'}>Jugar solo</PlayLink>
   </main>;
 }

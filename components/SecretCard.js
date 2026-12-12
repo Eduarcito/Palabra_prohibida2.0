@@ -3,11 +3,12 @@ export default function SecretCard({
   forbidden = ['lava', 'montaña', 'fuego'],
   number = 1,
   art = 'volcano',
+  kind,
 }) {
   return (
-    <article className="secret-card">
+    <article className="secret-card" data-kind={kind}>
       <div className="card-top">
-        <span>Tu palabra secreta</span>
+        <span>{kind === 'serie' ? 'Adiviná la serie' : kind === 'personaje' ? 'Adiviná el personaje' : 'Tu palabra secreta'}</span>
         <span>#{String(number).padStart(2, '0')}</span>
       </div>
       <h2>{word}</h2>

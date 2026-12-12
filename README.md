@@ -57,6 +57,8 @@ Con las variables reales configuradas, `node scripts/smoke-rooms.mjs URL` crea d
 
 ## Garantías del servidor
 
+El especial de anime se abre desde la portada o desde `/anime`. Aplicá `supabase/migrations/202612120003_anime.sql` después de las migraciones de salas. El código de la sala determina qué mazo reciben sus invitados.
+
 - Verifica cada token con Supabase Auth (`getUser`). RLS permite leer solo las partidas propias; el navegador no puede escribir tablas ni ejecutar funciones de turnos.
 - Valida de 1 a 160 caracteres y palabras completas sin distinguir mayúsculas ni tildes. Una pista inválida no reserva ni consume un turno.
 - Reserva la ronda mediante bloqueo de fila, identificador de petición y contador esperado. Los duplicados devuelven el resultado guardado; dos pestañas no pueden consumir el mismo turno. Una reserva abandonada vence en 55 segundos.

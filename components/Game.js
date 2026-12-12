@@ -10,9 +10,9 @@ import SecretCard from './SecretCard';
 import Confetti from './Confetti';
 import useGameSound from './useGameSound';
 
-export default function Game({ roomCode }) {
+export default function Game({ roomCode, anime = false }) {
   const sound = useGameSound();
-  const gamePath = roomCode ? `/api/rooms?code=${encodeURIComponent(roomCode)}` : '/api/game';
+  const gamePath = roomCode ? `/api/rooms?code=${encodeURIComponent(roomCode)}` : anime ? '/api/game?mazo=anime' : '/api/game';
   const [game, setGame] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -101,7 +101,7 @@ export default function Game({ roomCode }) {
     try {
       const data = roomCode
         ? await api('/api/rooms', { method: 'POST', body: JSON.stringify({ action: 'advance', code: roomCode, gameId: game.id }) })
-        : await api('/api/game', { method: 'POST', body: JSON.stringify({ restart: true }) });
+        : await api(gamePath, { method: 'POST', body: JSON.stringify({ restart: true }) });
       clearDraft(game.id); pending.current = null; setClue(''); acceptGame(data.game, true);
     } catch (error) { setError(error.message); }
     finally { sending.current = false; setBusy(false); }
@@ -116,15 +116,15 @@ export default function Game({ roomCode }) {
       <h1>Terminaste la partida.</h1>
       <p>{game.state === 'won' ? 'La IA acertó' : 'Se agotaron las pistas para'} la última palabra: <strong>{game.card.word}</strong>.</p>
       <RoomBoard code={roomCode} gameId={game.participantId} attempts={game.attempts} finalView />
-      <Link className="button primary" href="/salas">Volver a salas <Icon name="arrow" /></Link>
+      <Link className="button primary" href={game.card.kind ? '/salas?mazo=anime' : '/salas'}>Volver a salas <Icon name="arrow" /></Link>
     </main>;
   }
   return (
     <main className="game-page">
       {game.state === 'won' && celebration === game.id && <Confetti />}
-      <div className="game-title"><div><p className="eyebrow">{roomCode ? `TARJETA ${game.roomStage} DE 10 · SALA CON AMIGOS` : `RONDA ${String(game.roundNumber).padStart(2, '0')} · MODO INDIVIDUAL`}</p></div><div className="game-tools"><span className="session-badge"><Icon name="guest" /> Sesión de invitado</span><button className="session-badge sound-toggle" type="button" aria-label="Sonido" aria-pressed={sound.enabled} onClick={sound.toggle}><Icon name={sound.enabled ? 'volume' : 'mute'} /> {sound.enabled ? 'Sonido activado' : 'Sonido silenciado'}</button></div></div>
+      <div className="game-title"><div><p className="eyebrow">{roomCode ? `TARJETA ${game.roomStage} DE 10 · SALA CON AMIGOS` : `RONDA ${String(game.roundNumber).padStart(2, '0')} · MODO INDIVIDUAL`}{game.card.kind && ' · ESPECIAL DE ANIME'}</p></div><div className="game-tools"><span className="session-badge"><Icon name="guest" /> Sesión de invitado</span><button className="session-badge sound-toggle" type="button" aria-label="Sonido" aria-pressed={sound.enabled} onClick={sound.toggle}><Icon name={sound.enabled ? 'volume' : 'mute'} /> {sound.enabled ? 'Sonido activado' : 'Sonido silenciado'}</button></div></div>
       <div className="game-grid">
-        <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div>{roomCode && <RoomBoard code={roomCode} gameId={game.participantId} attempts={game.attempts} />}</aside>
+        <aside><SecretCard {...game.card} number={game.card.kind ? game.card.id - 34 : game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div>{roomCode && <RoomBoard code={roomCode} gameId={game.participantId} attempts={game.attempts} />}</aside>
         <section className="conversation" aria-label="Conversación con la IA">
           <div className="conversation-header"><h1>Dale una pista a la IA</h1><span>{finished ? 'Ronda terminada' : `Te quedan ${game.remaining} ${game.remaining === 1 ? 'pista' : 'pistas'}`}</span></div>
           <RobotReply key={game.id} turns={game.turns} thinking={busy && !finished} won={game.state === 'won'} />

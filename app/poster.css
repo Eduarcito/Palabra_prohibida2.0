@@ -105,6 +105,12 @@ body {
 .history-link, .turn-history button { color: var(--mint); background: transparent; border: 1px solid var(--border); border-radius: 14px; padding: 7px 12px; }
 .history-link { display: block; margin: 0 0 0 auto; min-height: 32px; font-size: 12px; }
 .history-link:disabled { cursor: default; }
+.anime-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 20px; margin-bottom: 28px; border: 2px solid var(--border); border-radius: 20px; background: var(--panel); }
+.anime-invite img { border-radius: 12px; }
+.anime-invite h2 { font: 400 27px var(--display); margin: 0 0 4px; }
+.anime-invite p { color: var(--muted); margin: 0; }
+.anime-invite a { margin-left: auto; }
+.secret-card[data-kind] h2 { font-size: clamp(24px, 3.3vw, 44px); }
 .turn-history { width: min(90vw, 480px); max-height: 72dvh; overflow-y: auto; padding: 20px; border: 2px solid var(--border); background: var(--bg); color: var(--cream); border-radius: 18px; }
 .turn-history::backdrop { background: #140a28bb; }
 .turn-history header { display: flex; align-items: center; justify-content: space-between; }

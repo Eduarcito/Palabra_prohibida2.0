@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { ANIME_CARDS } from '../../../lib/anime';
 import { CARDS } from '../../../lib/cards';
 import { GameError, errorResponse, json, readBody } from '../../../lib/errors';
 import { getContext, publicGame } from '../../../lib/server/supabase';
@@ -36,9 +37,10 @@ export async function POST(request) {
     const create = body.action === 'create';
     if (!create && body.action !== 'join') throw new GameError('Elegí crear o entrar a una sala.', 400);
     if (create && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.creationId)) throw new GameError('Volvé a intentar crear la sala.', 400);
+    const deck = body.edition === 'anime' ? ANIME_CARDS : CARDS;
     const { data, error } = await admin.rpc('enter_room', {
       p_owner: owner, p_name: name, p_code: create ? null : roomCode(body.code),
-      p_creation: create ? body.creationId : null, p_card: create ? randomInt(CARDS.length) : null,
+      p_creation: create ? body.creationId : null, p_card: create ? deck[randomInt(deck.length)].id : null,
     });
     if (error) throw new GameError('Las salas aún no están disponibles. Podés jugar solo o volver a intentar.', 503);
     if (data.error) throw new GameError('No encontramos esa sala. Revisá el código.', 404);
