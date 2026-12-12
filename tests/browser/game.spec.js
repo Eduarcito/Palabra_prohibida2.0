@@ -70,6 +70,10 @@ test('invitado, pista rechazada, recarga, quinta pista ganadora y volver a jugar
     }
   }
   await expect(page.getByText('¡LO CONSEGUISTE!', { exact: true })).toBeVisible();
+  await expect(page.locator('.confetti i')).toHaveCount(42);
+  await page.reload();
+  await expect(page.getByText('¡LO CONSEGUISTE!', { exact: true })).toBeVisible();
+  await expect(page.locator('.confetti')).toHaveCount(0);
   await expect(field).toHaveCount(0);
   expect(services.signIns).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -115,5 +119,6 @@ test('cinco errores de conjetura terminan la ronda con opción de repetir', asyn
   }
   await expect(page.getByText('SE TERMINARON LAS PISTAS', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Volvé a jugar' })).toBeVisible();
+  await expect(page.locator('.confetti')).toHaveCount(0);
   await expect(page.getByLabel('Escribí tu pista')).toHaveCount(0);
 });

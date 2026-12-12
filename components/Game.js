@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ensureGuest } from '../lib/browser';
 import { clearDraft, readDraft, saveDraft } from '../lib/draft';
 import SecretCard from './SecretCard';
+import Confetti from './Confetti';
 
 export default function Game() {
   const [game, setGame] = useState(null);
@@ -13,8 +14,14 @@ export default function Game() {
   const pending = useRef(null);
   const input = useRef(null);
   const historyEnd = useRef(null);
+  const previous = useRef(null);
+  const [celebration, setCelebration] = useState(null);
 
   const acceptGame = useCallback((next, restore = false) => {
+    if (previous.current?.id === next.id && previous.current.state === 'active' && next.state === 'won') {
+      setCelebration(next.id);
+    }
+    previous.current = next;
     setGame(next);
     const draft = restore ? readDraft(next.id) : { pending: pending.current };
     if (restore) pending.current = draft.pending || null;
@@ -93,6 +100,7 @@ export default function Game() {
   const finished = game.state !== 'active';
   return (
     <main className="game-page">
+      {game.state === 'won' && celebration === game.id && <Confetti />}
       <div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber).padStart(2, '0')} · MODO INDIVIDUAL</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><span className="session-badge">● Sesión de invitado</span></div>
       <div className="game-grid">
         <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div></aside>
