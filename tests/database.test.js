@@ -23,6 +23,7 @@ before(async () => {
   await db.exec('create publication supabase_realtime');
   await db.exec(await readFile(new URL('../supabase/migrations/202612120001_rooms.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202612120002_ten_cards.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/202612120003_anime.sql', import.meta.url), 'utf8'));
 });
 after(async () => { await db?.close(); });
 async function rpc(name, args) {
@@ -218,4 +219,24 @@ test('recorrido del servidor: invalidez, fallo de IA, simultaneidad, reintento y
     assert.equal(won.state, 'won');
     assert.equal(won.attempts, 2);
   } finally { await db.exec('reset role'); }
+});
+
+test('ediciones independientes y sala de anime con diez tarjetas distintas y al menos un título', async () => {
+  const owner = randomUUID();
+  await db.query('insert into auth.users values ($1)', [owner]);
+  const solo = await rpc('start_game', [owner,false]);
+  let anime = await rpc('start_edition', [owner,false,true]);
+  assert.equal(anime.card_id,35);
+  assert.equal((await rpc('start_game',[owner,false])).id, solo.id);
+  assert.equal((await rpc('start_edition',[owner,true,true])).id, anime.id);
+  let room = await rpc('enter_room',[owner,'Ana',null,randomUUID(),37]);
+  const cards = [];
+  for (let stage=1; stage<=10; stage++) {
+    cards.push(room.card_id);
+    await db.query("update public.games set state='won' where id=$1",[room.id]);
+    room = await rpc('advance_room',[owner,room.room_code,room.id]);
+  }
+  assert.equal(new Set(cards).size,10);
+  assert.ok(cards.every(id => id >= 35 && id <= 54));
+  assert.ok(cards.some(id => id === 35 || id === 45));
 });
