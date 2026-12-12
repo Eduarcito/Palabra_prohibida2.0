@@ -19,7 +19,7 @@ try {
   await guest.getByLabel('Código de sala').fill(code);
   await guest.getByRole('button', { name: 'Entrá a la sala' }).click();
   await expect(host.getByText('Beto', { exact: true })).toBeVisible({ timeout: 20000 });
-  const target = await host.locator('.secret-card h2').innerText();
+  const target = await host.locator('.secret-card h2').textContent();
   await expect(guest.locator('.secret-card h2')).toHaveText(target);
   let realtimeUpdate = false;
   // Attach before reload to observe the guest's new authenticated socket.
