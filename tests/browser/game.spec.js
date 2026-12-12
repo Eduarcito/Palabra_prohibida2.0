@@ -139,6 +139,38 @@ test('fallo de IA conserva pista e identificador al recargar; respuesta perdida 
   await page.screenshot({ path: testInfo.outputPath('conversacion.png'), fullPage: true });
 });
 
+test('sonido de respuesta y victoria, con silencio persistente', async ({ page }) => {
+  await simulatedServices(page);
+  await page.addInitScript(() => {
+    window.notes = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.notes.push(this.frequency.value);
+      return start.apply(this, args);
+    };
+  });
+  await page.goto('/jugar');
+  const field = page.getByLabel('Escribí tu pista');
+  const mute = page.getByRole('button', { name: 'Sonido', exact: true });
+  await field.fill('lava');
+  await field.press('Enter');
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  expect(await page.evaluate(() => window.notes)).toHaveLength(0);
+  await field.fill('Una primera conexión');
+  await field.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.notes.length)).toBe(2);
+  await mute.click();
+  await page.reload();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  for (let i = 2; i <= 5; i++) {
+    if (i === 5) await mute.click();
+    await field.fill(`Otra idea número ${i}`);
+    await field.press('Enter');
+    await expect(page.getByText(`${i} de 5 pistas usadas`, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.notes.length)).toBe(i === 5 ? 3 : 0);
+  }
+});
+
 test('cinco errores de conjetura terminan la ronda con opción de repetir', async ({ page }) => {
   await simulatedServices(page, { win: false });
   await page.goto('/jugar');

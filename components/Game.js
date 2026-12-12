@@ -7,8 +7,10 @@ import { api, ensureGuest } from '../lib/browser';
 import { clearDraft, readDraft, saveDraft } from '../lib/draft';
 import SecretCard from './SecretCard';
 import Confetti from './Confetti';
+import useGameSound from './useGameSound';
 
 export default function Game({ roomCode }) {
+  const sound = useGameSound();
   const gamePath = roomCode ? `/api/rooms?code=${encodeURIComponent(roomCode)}` : '/api/game';
   const [game, setGame] = useState(null);
   const [busy, setBusy] = useState(true);
@@ -67,13 +69,21 @@ export default function Game({ roomCode }) {
     event.preventDefault();
     if (sending.current || !game || game.state !== 'active' || !clue.trim()) return;
     sending.current = true; setBusy(true); setError('');
+    if (sound.enabled) sound.prepare();
     const payload = pending.current?.clue === clue && pending.current?.gameId === game.id
       ? pending.current : { gameId: game.id, requestId: crypto.randomUUID(), expectedAttempts: game.attempts, clue };
     pending.current = payload;
     saveDraft(game.id, clue, payload);
+    function acceptSubmission(next) {
+      acceptGame(next);
+      if (next.turns.some(turn => turn.requestId === payload.requestId)) {
+        setError('');
+        sound.play(next.state === 'won');
+      }
+    }
     try {
       const data = await api('/api/clue', { method: 'POST', body: JSON.stringify(payload) });
-      acceptGame(data.game);
+      acceptSubmission(data.game);
     } catch (error) {
       setError(error.message);
       if (['invalid', 'invalid_clue', 'stale', 'finished'].includes(error.code)) {
@@ -82,10 +92,7 @@ export default function Game({ roomCode }) {
       // The database can commit even if its HTTP response is lost.
       try {
         const data = await api(gamePath);
-        if (data.game) {
-          if (data.game.turns.some(turn => turn.requestId === payload.requestId)) setError('');
-          acceptGame(data.game);
-        }
+        if (data.game) acceptSubmission(data.game);
       } catch { /* The draft and idempotency key remain available. */ }
     } finally { sending.current = false; setBusy(false); input.current?.focus({ preventScroll: true }); }
   }
@@ -105,7 +112,7 @@ export default function Game({ roomCode }) {
   return (
     <main className="game-page">
       {game.state === 'won' && celebration === game.id && <Confetti />}
-      <div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber ?? 1).padStart(2, '0')} · {roomCode ? 'SALA CON AMIGOS' : 'MODO INDIVIDUAL'}</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><span className="session-badge"><Icon name="guest" /> Sesión de invitado</span></div>
+      <div className="game-title"><div><p className="eyebrow">RONDA {String(game.roundNumber ?? 1).padStart(2, '0')} · {roomCode ? 'SALA CON AMIGOS' : 'MODO INDIVIDUAL'}</p><h1>Tu ingenio. <span>Su intuición.</span></h1></div><div className="game-tools"><span className="session-badge"><Icon name="guest" /> Sesión de invitado</span><button className="session-badge sound-toggle" type="button" aria-label="Sonido" aria-pressed={sound.enabled} onClick={sound.toggle}><Icon name={sound.enabled ? 'volume' : 'mute'} /> {sound.enabled ? 'Sonido activado' : 'Sonido silenciado'}</button></div></div>
       <div className="game-grid">
         <aside><SecretCard {...game.card} number={game.card.id + 1} /><p className="privacy-note">La IA solo recibe tus pistas y sus respuestas anteriores. Tu tarjeta es un secreto.</p><div className="attempts" aria-label={`${game.remaining} pistas restantes`}><div className="attempt-dots" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <span key={i} className={i < game.attempts ? 'used' : ''} />)}</div><span>{game.attempts} de 5 pistas usadas</span></div>{roomCode && <RoomBoard code={roomCode} gameId={game.id} attempts={game.attempts} />}</aside>
         <section className="conversation" aria-label="Conversación con la IA">

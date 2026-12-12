@@ -1,4 +1,6 @@
 const paths = {
+  volume: 'M3 9h4l5-4v14l-5-4H3z M15 8q4 4 0 8 M18 5q7 7 0 14',
+  mute: 'M3 9h4l5-4v14l-5-4H3z M16 9l5 6m0-6-5 6',
   spark: 'M12 2v20M2 12h20M5 5l14 14M19 5 5 19',
   arrow: 'M5 18 18 5M6 5h12v12',
   send: 'm3 3 18 9-18 9 3-9-3-9ZM6 12h14',

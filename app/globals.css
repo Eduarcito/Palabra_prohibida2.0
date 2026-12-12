@@ -65,3 +65,7 @@
   .game-grid:has(.room-board) aside { display: contents; }
   .game-grid:has(.room-board) .room-board { grid-row: 5; }
 }
+
+.game-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sound-toggle { background: var(--panel); min-height: 44px; }
+.sound-toggle .ui-icon { font-size: 18px; }
