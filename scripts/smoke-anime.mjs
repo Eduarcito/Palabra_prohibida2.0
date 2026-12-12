@@ -9,6 +9,8 @@ try {
   await page.getByRole('link',{name:'Jugá solo'}).click();
   const title = page.locator('.secret-card h2');
   await expect(title).toHaveText('Jujutsu Kaisen',{timeout:25000});
+  const poster = page.getByRole('img', { name: 'Afiche de Jujutsu Kaisen' });
+  await expect.poll(() => poster.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByText('Adiviná la serie')).toBeVisible();
   const field = page.getByLabel('Escribí tu pista');
   await field.fill('JJK');
@@ -23,13 +25,21 @@ try {
   await expect(page.locator('.result.won')).toBeVisible();
   await page.getByRole('button',{name:'Volvé a jugar'}).click();
   await expect(title).toHaveText('Tanjiro Kamado');
+  const portrait = page.getByRole('img', { name: 'Retrato de Tanjiro Kamado' });
+  await expect.poll(() => portrait.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByText('Adiviná el personaje')).toBeVisible();
   await page.goto(origin+'/jugar');
   await expect(title).toHaveText('volcán');
   await page.goto(origin+'/jugar?mazo=anime');
   await expect(title).toHaveText('Tanjiro Kamado');
-  await field.fill('El protagonista de Demon Slayer lleva pendientes hanafuda y busca curar a Nezuko.');
-  await field.press('Enter');
+  for (const clue of ['Busco el nombre del joven que lleva pendientes hanafuda y viaja con Nezuko.', 'Es el espadachín que aprendió la Danza del Dios del Fuego de su padre Tanjuro.']) {
+    await field.fill(clue);
+    const submitted = page.waitForResponse(r => r.url().endsWith('/api/clue') && r.request().method() === 'POST');
+    await field.press('Enter');
+    const response = await submitted;
+    expect(response.ok()).toBe(true);
+    if ((await response.json()).game.state === 'won') break;
+  }
   await expect(page.locator('.result.won')).toBeVisible({timeout:45000});
   console.log('Personaje real:',await page.locator('.robot-speech').textContent());
   await page.goto(origin+'/anime');

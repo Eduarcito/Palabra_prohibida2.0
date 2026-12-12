@@ -20,7 +20,10 @@ test('dos títulos y dieciocho personajes, cada tarjeta con tres prohibidas y su
     for (const name of [card.word, ...card.aliases, ...card.forbidden]) {
       assert.ok(validateClue('Recuerda a ' + name.toUpperCase(), card).error);
     }
-    assert.match(await readFile(new URL('../public/tarjetas/' + card.art + '.svg', import.meta.url), 'utf8'), /<svg/);
+    const slug = card.word.toLowerCase().replaceAll(' ', '-');
+    assert.equal(card.image, `/tarjetas/anime/${slug}.webp`);
+    const image = await readFile(new URL('../public' + card.image, import.meta.url));
+    assert.equal(image.toString('ascii', 8, 12), 'WEBP');
   }
 });
 

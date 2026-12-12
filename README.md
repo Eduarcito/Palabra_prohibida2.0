@@ -66,3 +66,5 @@ El especial de anime se abre desde la portada o desde `/anime`. Aplicá `supabas
 - OpenAI recibe únicamente instrucciones, pistas válidas y conjeturas previas. El servidor compara la respuesta con la tarjeta y registra el resultado atómicamente. Acertar en la quinta pista también gana.
 
 Referencias: [Supabase Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create).
+
+Las tarjetas del especial muestran retratos y afiches. Las imágenes de *Kimetsu no Yaiba* provienen del [sitio oficial](https://demonslayer-anime.com/risshihen/character/) y las de *Jujutsu Kaisen* de las [fichas de MyAnimeList](https://myanimelist.net/anime/40748/Jujutsu_Kaisen/characters). Los archivos WebP se sirven desde el propio juego.

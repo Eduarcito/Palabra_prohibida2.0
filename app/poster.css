@@ -124,3 +124,9 @@ body {
   .empty-chat.robot-stage { height: 98px; }
   .robot-stage .robot-speech { height: 76px; }
 }
+
+.secret-card[data-kind] .card-art { height: clamp(190px, 19vw, 250px); object-fit: contain; background: #231838; }
+.anime-invite img { object-fit: cover; object-position: 50% 44%; }
+@media (max-width: 760px) {
+  .game-page .secret-card[data-kind] .card-art { height: 98px; }
+}
