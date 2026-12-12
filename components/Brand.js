@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import MusicButton from './Music';
 
 export default function Brand({ code }) {
   return <header className="poster-header">
@@ -8,5 +9,6 @@ export default function Brand({ code }) {
       <span aria-hidden="true" className="brand-rays" />
     </Link>
     {code && <span className="poster-code">Sala {code.toUpperCase()}</span>}
+    <MusicButton />
   </header>;
 }

@@ -46,6 +46,22 @@ test('portada: metadatos, frase exacta y diseño sin desbordamiento', async ({ p
   await page.screenshot({ path: testInfo.outputPath('portada.png'), fullPage: true });
 });
 
+test('la música se reproduce en bucle, continúa al navegar y se puede pausar', async ({ page }) => {
+  await page.goto('/');
+  const control = page.getByRole('button', { name: 'Música de fondo' });
+  await expect(control).toHaveAttribute('aria-pressed', 'false');
+  await control.click();
+  await expect(control).toHaveAttribute('aria-pressed', 'true');
+  const audio = page.locator('audio');
+  await expect.poll(() => audio.evaluate(a => a.currentTime)).toBeGreaterThan(0.3);
+  expect(await audio.evaluate(a => a.loop && a.duration > 29)).toBe(true);
+  await page.getByRole('link', { name: 'Jugá con amigos' }).click();
+  await expect(page).toHaveURL(/\/salas$/);
+  await expect(control).toHaveAttribute('aria-pressed', 'true');
+  await control.click();
+  await expect.poll(() => audio.evaluate(a => a.paused)).toBe(true);
+});
+
 test('crea una sala, abre su tarjeta privada y muestra puestos compartidos', async ({ page }) => {
   await simulatedServices(page);
   const code = 'A0B1C2D3';
