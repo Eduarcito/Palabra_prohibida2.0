@@ -21,7 +21,7 @@ export async function POST(request) {
       finish: (owner, game, request, lease, guess, won) => callRpc(admin, 'finish_turn', { p_owner: owner, p_game: game, p_request: request, p_lease: lease, p_guess: guess, p_won: won }),
       release: (owner, game, lease) => callRpc(admin, 'release_turn', { p_owner: owner, p_game: game, p_lease: lease }),
     };
-    const game = await submitClue(owner, body, repository, (history, clue) => requestGuess(history, clue, { key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL }));
+    const game = await submitClue(owner, body, repository, (history, clue, anime) => requestGuess(history, clue, { anime, key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL }));
     return json({ game: publicGame(game) });
   } catch (error) { return errorResponse(error); }
 }
